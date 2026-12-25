@@ -1,0 +1,137 @@
+:root {
+  color-scheme: dark;
+  color: #edefee;
+  background: #0a1119;
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 260px;
+}
+
+main {
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+}
+
+#cabin {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* 限制取景比例，让窗扇和炉膛可见，并藏住两端的墙体截面。 */
+  max-width: 200svh;
+  max-height: 62.5vw;
+  margin: auto;
+}
+
+.masthead {
+  position: absolute;
+  inset-block-start: 32px;
+  inset-inline-start: 38px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-shadow: 0 1px 16px #000;
+  pointer-events: none;
+}
+
+.masthead-line {
+  width: 21px;
+  height: 1px;
+  background: #edb990;
+}
+
+h1 {
+  margin: 0;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
+  font-size: clamp(18px, 2vw, 27px);
+  font-weight: 500;
+  letter-spacing: 0.22em;
+}
+
+.status {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(26rem, 85vw);
+  height: fit-content;
+  text-align: center;
+  line-height: 1.65;
+}
+
+.controls {
+  position: absolute;
+  inset-inline-start: 38px;
+  inset-block-end: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid #dae3e34a;
+  border-radius: 4px;
+  color: #f5f2ed;
+  background: #0c131ae8;
+  font: 500 13px/1.25 system-ui, sans-serif;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
+}
+
+button:hover {
+  border-color: #dae3e390;
+  background: #19232b;
+}
+
+button:focus-visible {
+  outline: 2px solid #abd8ff;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #697480;
+}
+
+button[aria-pressed="true"] .fire-indicator {
+  background: #f6a66c;
+  box-shadow: 0 0 8px #ff91487f;
+}
+
+button[aria-pressed="true"] .window-indicator {
+  background: #a6c8e6;
+}
+
+.value {
+  min-width: 2em;
+  color: #b6c2cd;
+  font-size: 12px;
+}
+
+@media (max-width: 540px) {
+  .masthead,
+  .controls {
+    inset-inline-start: 18px;
+  }
+}
