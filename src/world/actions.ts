@@ -5,6 +5,8 @@ import type { AimTarget } from '../player/aim.ts'
 export interface ActionTarget extends AimTarget {
   /** 返回目标对应的动作。返回 null 时目标只显示读数。 */
   readonly action: (state: SimulationState) => CabinAction | null
+  /** 判断目标当前是否可瞄准。省略时始终可以瞄准。 */
+  readonly visible?: (state: SimulationState) => boolean
 }
 
 /** 这次瞄准可以触发的动作。 */
@@ -20,9 +22,12 @@ export const hearthActions = {
   WindowInteraction: () => 'toggle-window',
   Chop: () => 'chop',
   Logs: ({ wood }) => wood === 'carried' ? 'return-wood' : 'take-wood',
-  StoveInteraction: () => 'add-wood',
-  Tinder: () => 'add-tinder',
-  Matches: () => 'ignite',
+  StoveInteraction: ({ wood, stove }) => {
+    if (wood === 'carried' || stove.logs === 0 || stove.phase === 'lit') return 'add-wood'
+    return stove.phase === 'primed' ? 'ignite' : 'add-tinder'
+  },
+  Tinder: () => 'take-tinder',
+  Matches: () => 'take-matches',
   Thermometer: () => null,
 } satisfies Record<string, ActionTarget['action']>
 

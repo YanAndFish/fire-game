@@ -155,12 +155,14 @@ test('开窗吹灭小火后可以用余柴重新点燃', () => {
     interact('StoveInteraction')
     assert.equal(session.state.stove.logs, log)
   }
-  interact('Matches')
+  interact('StoveInteraction')
   assert.equal(session.state.stove.phase, 'out')
-  assert.ok(events.some((event) => event.type === 'blocked' && event.action === 'ignite'))
+  assert.ok(events.some((event) => event.type === 'blocked' && event.action === 'add-tinder'))
 
   interact('Tinder')
   interact('Matches')
+  interact('StoveInteraction')
+  interact('StoveInteraction')
   wait(140)
   const hot = session.state.roomC
   assert.ok(hot >= 27)
@@ -177,10 +179,10 @@ test('开窗吹灭小火后可以用余柴重新点燃', () => {
   assert.ok(events.some((event) => event.type === 'fire-out' && event.reason === 'wind'))
   assert.equal(session.state.stove.logs, 1)
 
-  interact('Tinder')
-  interact('Matches')
+  interact('StoveInteraction')
+  interact('StoveInteraction')
   assert.equal(session.state.stove.phase, 'primed')
   interact('WindowInteraction')
-  interact('Matches')
+  interact('StoveInteraction')
   assert.equal(session.state.stove.phase, 'lit')
 })

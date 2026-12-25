@@ -1,0 +1,76 @@
+import { Vector3 } from 'three'
+import type { SimulationState } from '../simulation/index.ts'
+import plan from '../view/cabin.json'
+import type { CabinView } from '../view/cabin.ts'
+import { hearthActions, type ActionTarget } from './actions.ts'
+
+/** 木屋导出的操作部位。 */
+export type CabinAnchor = keyof typeof plan.anchors
+
+/** 从资源清单读取一个可供场景绑定的操作点。 */
+export function actionTarget(
+  id: CabinAnchor,
+  action: ActionTarget['action'],
+  radius: number,
+  host?: string,
+  normal?: Vector3,
+): ActionTarget {
+  return { id, action, position: new Vector3().fromArray(plan.anchors[id]), radius, host, normal }
+}
+
+/** 返回炉火与窗户的动作，以及每帧刷新窗把手位置的方法。 */
+export function createHearthTargets({ model }: CabinView) {
+  const sash = model.getObjectByName('WindowSash')!
+  const stove = model.getObjectByName('Stove')!
+  const handleLocal = new Vector3(1.1, 0.693, 0.138)
+  const handle = actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.23, 'FrontWall')
+  const frameLocal = new Vector3(0.30, 0.68, 0.065)
+  const frame: ActionTarget = {
+    ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.28, 'FrontWall'),
+    id: 'OpenWindowFrame',
+    visible: ({ window }) => window.open,
+  }
+  const front = new Vector3(0, 0, 1).transformDirection(stove.matrixWorld)
+  const logs = actionTarget('Logs', hearthActions.Logs, 0.24, 'SplitPile')
+  const targets: ActionTarget[] = [
+    handle,
+    frame,
+    actionTarget('Chop', hearthActions.Chop, 0.36, 'ChoppingBlock'),
+    { ...logs, visible: ({ wood }) => wood !== 'none' },
+    actionTarget('StoveInteraction', hearthActions.StoveInteraction, 0.34, 'Stove', front),
+    actionTarget('Tinder', hearthActions.Tinder, 0.17, 'Supplies'),
+    actionTarget('Matches', hearthActions.Matches, 0.16, 'Supplies'),
+    actionTarget('Thermometer', hearthActions.Thermometer, 0.22),
+  ]
+  return {
+    targets,
+    /** 开窗动画中的把手仍可操作。 */
+    update() {
+      handle.position.copy(handleLocal)
+      sash.localToWorld(handle.position)
+      frame.position.copy(frameLocal)
+      sash.localToWorld(frame.position)
+    },
+  }
+}
+
+/** 根据手中的柴、炉火和室温，提供当前可以做的一步。 */
+export function hearthSuggestion({ wood, stove, window, roomC, hasTinder, hasMatches }: SimulationState): string {
+  if (roomC >= 27 && !window.open) return '屋里偏热。去左边的小窗，按 E 开窗通风。'
+  if (wood === 'carried') {
+    return stove.logs === 3 ? '炉里已有三块柴。可把手里的柴放回木墩旁。' : '去右侧炉门前，按 E 把柴放进去。'
+  }
+  if (wood === 'split') return '低头对准木墩旁的劈柴，按 E 拿起。'
+  if (stove.phase !== 'lit' && stove.logs > 0) {
+    if (window.open) return '先去左边的小窗关窗，再回炉边点火。'
+    if (stove.phase === 'out' && !hasTinder) return '回入口旁的小桌，按 E 拿起桦皮卷。旁边是红色火柴盒。'
+    if (!hasMatches) return '回入口旁的小桌，按 E 拿起桦皮卷旁的红色火柴盒。'
+    return stove.phase === 'primed'
+      ? '对准炉门，按 E 划火柴。'
+      : '对准炉门，按 E 放入桦皮引火。'
+  }
+  if (window.open && (roomC < 24 || stove.logs <= 1)) return '去左边的小窗关窗，留住屋内的暖气。'
+  if (stove.logs < 2) return '去入口右侧的劈柴台，对准木墩上的圆木，按住 E。'
+  if (window.open) return '开窗正在降温。感觉合适时可以关窗。'
+  return '炉火正在给屋子升温。可以添柴，或到窗前看雪。'
+}

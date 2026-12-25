@@ -15,7 +15,7 @@ export type HoldAction = 'chop' | 'grind' | 'pour'
 
 /** 供场景锚点使用的动作名称。 */
 export type CabinAction = HoldAction | 'take-wood' | 'return-wood' | 'add-wood'
-  | 'add-tinder' | 'ignite' | 'toggle-window'
+  | 'take-tinder' | 'take-matches' | 'add-tinder' | 'ignite' | 'toggle-window'
   | 'fill-kettle' | 'set-kettle-on-stove' | 'take-kettle-from-stove'
   | 'set-kettle-down' | 'take-kettle-from-rest' | 'take-beans' | 'add-filter'
   | 'add-grounds' | 'bloom' | 'take-cup' | 'set-cup-down' | 'take-cup-from-table'
@@ -83,6 +83,10 @@ export interface SimulationState {
   readonly paused: boolean
   /** 劈好后待取的柴或玩家手中的柴。 */
   readonly wood: 'none' | 'split' | 'carried'
+  /** 口袋里是否有一卷可反复取用的桦皮。 */
+  readonly hasTinder: boolean
+  /** 口袋里是否有一盒可反复使用的火柴。 */
+  readonly hasMatches: boolean
   /** 炉膛中的火和木柴。 */
   readonly stove: StoveState
   /** 窗扇和通风时间。 */
@@ -200,6 +204,8 @@ export function createSimulation(): SimulationState {
     ticks: 0,
     paused: false,
     wood: 'none',
+    hasTinder: false,
+    hasMatches: false,
     stove: { phase: 'out', logs: 0, burnTicks: 0 },
     window: { open: false, openTicks: 0 },
     roomC: 12,

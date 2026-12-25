@@ -1,0 +1,197 @@
+import { Raycaster, Vector2 } from 'three'
+import { createCabinAudio } from '../effects/audio.ts'
+import { createHearthEffects } from '../effects/hearth.ts'
+import { createAimPicker } from '../player/aim.ts'
+import { createPlayerCamera } from '../player/camera.ts'
+import { createPlayerControls, type PointerPoint } from '../player/controls.ts'
+import { getActionHint, getCabinFeedback, type SimulationEvent, type SimulationState } from '../simulation/index.ts'
+import plan from '../view/cabin.json'
+import type { CabinView } from '../view/cabin.ts'
+import { canHold, type ActionSelection, type ActionTarget } from './actions.ts'
+import { readColliders } from './collision.ts'
+import { createHearthTargets, hearthSuggestion } from './hearth.ts'
+import { createCabinHud } from './hud.ts'
+import { createCabinSession } from './session.ts'
+
+/** 手冲和入座可使用的场景资源。 */
+export interface CabinExtensionContext {
+  /** 相机、模型、渲染器和需要的参考机位。 */
+  readonly view: CabinView
+  /** 与炉火共用的音频管理器。 */
+  readonly audio: ReturnType<typeof createCabinAudio>
+  /** 将新目标加入这个列表。器具移动时可直接刷新目标的位置。 */
+  readonly targets: ActionTarget[]
+  /** 在画面下方短暂显示一条操作结果。 */
+  readonly notify: (message: string) => void
+}
+
+/** 接入手冲与坐姿的动作和动画。省略的方法由炉火流程负责。 */
+export interface CabinExtension {
+  /** 使用模拟状态和经过的秒数更新器具、视角与持续音。 */
+  readonly update?: (state: SimulationState, delta: number) => void
+  /** 收到动作生效、阻止或模拟完成的事件。 */
+  readonly onEvent?: (event: SimulationEvent, state: SimulationState) => void
+  /** 返回一条下一步建议。返回空值时使用炉火建议。 */
+  readonly suggestion?: (state: SimulationState) => string | null
+  /** 返回可忽略的家具名称，例如坐下时相机所在的椅子。 */
+  readonly aimCollider?: (state: SimulationState) => string | undefined
+}
+
+/** 把玩家输入交给模拟，并用同一份状态更新木屋、界面和声音。 */
+export function startCabinGame(
+  canvas: HTMLCanvasElement,
+  view: CabinView,
+  createExtension?: (context: CabinExtensionContext) => CabinExtension,
+) {
+  const hud = createCabinHud()
+  const audio = createCabinAudio(`${import.meta.env.BASE_URL}audio/`)
+  const colliders = readColliders(plan.colliders)
+  const player = createPlayerCamera(view.camera, colliders)
+  view.model.updateMatrixWorld(true)
+  const hearth = createHearthTargets(view)
+  const effects = createHearthEffects(view)
+  const extension = createExtension?.({ view, audio, targets: hearth.targets, notify: hud.notify })
+  const fireSource = view.model.getObjectByName('FireSource')!.getWorldPosition(view.camera.position.clone())
+  const windowSource = hearth.targets[0].position
+  const raycaster = new Raycaster()
+  const coordinates = new Vector2()
+  const visible: ActionTarget[] = []
+  const pick = createAimPicker(colliders)
+  let pausedByUser = false
+  let hidden = document.hidden
+  let last = performance.now()
+  const session = createCabinSession((event) => {
+    if (event.type === 'action') {
+      if (event.action === 'chop') hud.dismissIntro()
+      audio.playAction(event.action)
+      effects.onEvent(event)
+      if (event.action === 'ignite') hud.notify('炉火点着了')
+    } else if (event.type === 'blocked' || event.type === 'fire-out') {
+      hud.notify(event.message)
+    }
+    extension?.onEvent?.(event, session.state)
+  })
+
+  /** 用准星或指针坐标选出当前玩家可以碰到的目标。 */
+  function aim(point: PointerPoint | null) {
+    const state = session.state
+    visible.length = 0
+    for (const target of hearth.targets) if (target.visible?.(state) ?? true) visible.push(target)
+    if (point) {
+      const bounds = canvas.getBoundingClientRect()
+      coordinates.set((point.x - bounds.left) / bounds.width * 2 - 1, 1 - (point.y - bounds.top) / bounds.height * 2)
+    } else {
+      coordinates.set(0, 0)
+    }
+    view.camera.updateMatrixWorld()
+    raycaster.setFromCamera(coordinates, view.camera)
+    return pick(raycaster.ray, visible, extension?.aimCollider?.(state))
+  }
+
+  /** 从已瞄准的场景位置取得当前模拟动作。 */
+  function select(target: ActionTarget | null): ActionSelection | null {
+    const action = target?.action(session.state)
+    return target && action ? { target: target.id, action } : null
+  }
+
+  /** 暂停模拟和声音，同时清空已经开始的移动与按住操作。 */
+  function syncPause() {
+    const paused = pausedByUser || hidden
+    session.setPaused(paused)
+    audio.setPaused(paused)
+    if (paused) controls.clear()
+    hud.setPaused(pausedByUser)
+    last = performance.now()
+  }
+
+  /** 玩家可用 Esc 或屏幕按钮切换暂停。 */
+  function togglePause() {
+    pausedByUser = !pausedByUser
+    syncPause()
+  }
+
+  const controls = createPlayerControls(canvas, {
+    isPaused: () => session.state.paused,
+    look: player.look,
+    press(input, point, onlyHold) {
+      const selection = select(aim(point))
+      if (!selection || (onlyHold && !canHold(session.state, selection))) return false
+      session.press(selection, input)
+      return true
+    },
+    release: session.release,
+    togglePause,
+    pause() {
+      pausedByUser = true
+      syncPause()
+    },
+    visibility(next) {
+      hidden = next
+      syncPause()
+    },
+    gesture: audio.unlock,
+    toggleHelp: hud.toggleHelp,
+    toggleMute: () => hud.setMute(audio.toggleMute()),
+    pointerLockFailed: () => hud.notify('可按住左键拖动环顾'),
+  })
+  for (const { button, key } of hud.directions) controls.bindDirection(button, key)
+  hud.help.addEventListener('click', () => {
+    audio.unlock()
+    hud.toggleHelp()
+  })
+  hud.sound.addEventListener('click', () => {
+    audio.unlock()
+    hud.setMute(audio.toggleMute())
+  })
+  hud.pause.addEventListener('click', () => {
+    audio.unlock()
+    togglePause()
+  })
+  hud.resume.addEventListener('click', () => {
+    togglePause()
+    audio.unlock()
+  })
+  hud.lock.addEventListener('click', controls.lockPointer)
+
+  hearth.update()
+  syncPause()
+  hud.show()
+  view.renderer.setAnimationLoop((now) => {
+    const delta = Math.min(0.1, Math.max(0, (now - last) / 1000))
+    last = now
+    if (!session.state.paused) {
+      player.look(controls.lookX * delta * 490, controls.lookY * delta * 380)
+      if (!session.state.seated) audio.step(player.move(controls.sideways, controls.forward, delta))
+      const center = aim(null)
+      const centerSelection = select(center)
+      const point = controls.pointerPoint
+      const pointer = point ? aim(point) : center
+      const pointerSelection = select(pointer)
+      const pointIsActive = session.holdingInput === 'pointer' || (!session.holdingInput && !center && pointer !== null)
+      session.advance(delta, session.holdingInput === 'pointer' ? pointerSelection : centerSelection)
+
+      const state = session.state
+      const feedback = getCabinFeedback(state)
+      const target = pointIsActive ? pointer : center
+      const selection = select(target)
+      const hint = selection ? getActionHint(state, selection.action) : null
+      hud.update(state.roomC, feedback, hint, !pointIsActive, controls.locked, !!centerSelection, performance.now())
+      if (hud.helpOpen) hud.setSuggestion(extension?.suggestion?.(state) ?? hearthSuggestion(state), controls.locked)
+
+      const fireStrength = effects.update(state, feedback, delta)
+      view.setFire(fireStrength, feedback.draftStrength)
+      view.setWindow(state.window.open)
+      view.setTemperature(state.roomC)
+      view.update(delta)
+      hearth.update()
+      extension?.update?.(state, delta)
+
+      const fireDistance = view.camera.position.distanceTo(fireSource)
+      const windowDistance = view.camera.position.distanceTo(windowSource)
+      const cold = feedback.comfort === 'cold' ? 0.022 : 0
+      audio.setLoop('wind', 0.032 + cold + 0.37 * feedback.draftStrength / (1 + windowDistance * 0.18))
+      audio.setLoop('hearth', fireStrength * 0.42 / (1 + fireDistance * 0.64))
+    }
+    view.render()
+  })
+}

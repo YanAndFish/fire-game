@@ -10,6 +10,42 @@
   <body>
     <main>
       <canvas id="cabin" aria-label="极夜中的木屋，窗外有雪松，右侧有铸铁壁炉"></canvas>
+      <div id="hud" hidden>
+        <div class="temperature" id="temperature" data-comfort="cold" aria-label="室温">
+          <span>室温</span> <strong id="degrees">12.0 °C</strong><span id="comfort">偏冷</span>
+        </div>
+        <nav class="toolbar" aria-label="游戏菜单">
+          <button id="sound" type="button" aria-pressed="false" title="M 切换静音">声音开</button>
+          <button id="help" type="button" aria-expanded="false" aria-controls="tips" title="H 展开帮助">帮助</button>
+          <button id="pause" type="button" title="Esc 暂停">暂停</button>
+        </nav>
+        <aside id="tips" class="tips" hidden>
+          <p id="suggestion"></p>
+          <p class="keys">WASD 移动 · 方向键或拖动环顾<br>E 或左键操作 · Esc 暂停 · M 声音</p>
+          <button id="lock" type="button">锁定鼠标</button>
+        </aside>
+        <div id="reticle" class="reticle" aria-hidden="true"></div>
+        <div class="feedback">
+          <p id="message" class="message" role="status" hidden></p>
+          <div id="action" class="action" hidden>
+            <kbd id="action-key" hidden></kbd><span id="action-text"></span>
+            <progress id="action-progress" max="1" value="0" aria-label="操作进度" hidden></progress>
+          </div>
+        </div>
+        <p id="intro" class="intro">WASD 移动 · 向右转找劈柴墩 · H 帮助</p>
+        <div class="movement" aria-label="移动">
+          <button type="button" data-direction="KeyW" aria-label="向前">↑</button>
+          <button type="button" data-direction="KeyA" aria-label="向左">←</button>
+          <button type="button" data-direction="KeyS" aria-label="向后">↓</button>
+          <button type="button" data-direction="KeyD" aria-label="向右">→</button>
+        </div>
+        <div id="paused" class="paused" hidden>
+          <div>
+            <p>已暂停</p>
+            <button id="resume" type="button">回到木屋</button>
+          </div>
+        </div>
+      </div>
       <p id="status" class="status" role="status">正在打开木屋…</p>
     </main>
     <script type="module" src="/src/main.ts"></script>

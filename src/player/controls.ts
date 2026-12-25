@@ -31,6 +31,8 @@ interface ControlHandlers {
   readonly toggleHelp: () => void
   /** 切换声音的静音状态。 */
   readonly toggleMute: () => void
+  /** 鼠标锁定未生效时提示玩家用拖动环顾。 */
+  readonly pointerLockFailed: () => void
 }
 
 /** 记录同一次点击或拖动，稍微抖动时仍可点击物品。 */
@@ -59,12 +61,14 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
   const touch = new Map<number, MoveKey>()
   let pointer: PointerGesture | null = null
   let locked = document.pointerLockElement === canvas
+  let hover: PointerPoint | null = null
 
   /** 清理移动和按住操作，等待下一次真实的按下。 */
   function clear() {
     keys.clear()
     touch.clear()
     pointer = null
+    hover = null
     handle.release('keyboard')
     handle.release('pointer')
   }
@@ -99,6 +103,7 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
         }
         break
       case 'KeyH':
+        handle.gesture()
         handle.toggleHelp()
         break
       case 'KeyM':
@@ -116,10 +121,18 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || pointer || handle.isPaused()) return
     const point = { x: event.clientX, y: event.clientY }
+    hover = point
     handle.gesture()
     const held = locked ? handle.press('pointer', null) : handle.press('pointer', point, true)
     pointer = { id: event.pointerId, start: point, last: point, dragging: false, held }
     if (!locked) canvas.setPointerCapture(event.pointerId)
+  }, { signal })
+
+  canvas.addEventListener('pointermove', (event) => {
+    hover = { x: event.clientX, y: event.clientY }
+  }, { signal })
+  canvas.addEventListener('pointerleave', () => {
+    if (!pointer) hover = null
   }, { signal })
 
   window.addEventListener('pointermove', (event) => {
@@ -147,14 +160,7 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
     pointer = null
     if (!handle.isPaused() && !locked && !ended.dragging && !ended.held) {
       const point = { x: event.clientX, y: event.clientY }
-      const used = handle.press('pointer', point)
-      if (!used && event.pointerType === 'mouse') {
-        try {
-          void canvas.requestPointerLock?.()?.catch(() => {})
-        } catch {
-          // 浏览器拒绝锁定时，还可以按住拖动。
-        }
-      }
+      handle.press('pointer', point)
     }
     handle.release('pointer')
   }, { signal })
@@ -171,9 +177,11 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
     handle.release('pointer')
   }, { signal })
 
+  document.addEventListener('pointerlockerror', handle.pointerLockFailed, { signal })
   document.addEventListener('pointerlockchange', () => {
     const wasLocked = locked
     locked = document.pointerLockElement === canvas
+    hover = null
     if (wasLocked && !locked) {
       clear()
       handle.pause()
@@ -205,7 +213,22 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
     get lookX() { return Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')) },
     /** 键盘上下观察方向，从 -1 到 1。正数朝下。 */
     get lookY() { return Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp')) },
+    /** 鼠标锁定时为 true，点击和操作键都使用准星。 */
+    get locked() { return locked },
+    /** 返回指针当前所在位置。锁定和拖动时用准星瞄准。 */
+    get pointerPoint() { return locked || pointer?.dragging ? null : hover },
     clear,
+    /** 只有玩家主动选择锁定才向浏览器发出请求。 */
+    lockPointer() {
+      handle.gesture()
+      if (handle.isPaused() || locked) return
+      if (!canvas.requestPointerLock) return handle.pointerLockFailed()
+      try {
+        void canvas.requestPointerLock()?.catch(handle.pointerLockFailed)
+      } catch {
+        handle.pointerLockFailed()
+      }
+    },
     /** 给触屏的方向按钮绑定持续行走。 */
     bindDirection(button: HTMLButtonElement, code: MoveKey) {
       button.addEventListener('pointerdown', (event) => {
