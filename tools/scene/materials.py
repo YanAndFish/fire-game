@@ -1,0 +1,185 @@
+"""从原创松木、织物与极夜全景生成场景用的表面贴图。"""
+
+import bpy
+import numpy as np
+from mesh import ROOT, linear
+
+
+def sin_wave(t,i):
+    """随火焰高度增加横向扰动。"""
+    return (.092*np.sin(t*8.23+i*.75)+.041*np.sin(t*15.2+i*3))*t
+
+
+def maps(cache):
+    """从木板亮度提取凹凸，并生成木头截面、粗布、岩石和水波纹理。"""
+    rng = np.random.default_rng(8718)
+
+    def save(name, rgb, alpha=False, raw=False):
+        """保存线性像素。数据纹理禁用 sRGB 变换。"""
+        height, width = rgb.shape[:2]
+        image = bpy.data.images.new(name, width=width, height=height, alpha=alpha)
+        if raw:
+            image.colorspace_settings.name = "Non-Color"
+        if not raw and not alpha:
+            rgb = np.clip(rgb,0,1)**(1/2.2)
+        image.pixels.foreach_set(np.clip(rgb if alpha else np.dstack((rgb,np.ones((height,width)))),
+                                         0,1).astype(np.float32).ravel())
+        image.file_format = "PNG" if alpha or raw else "JPEG"
+        image.filepath_raw = str(cache / (name + (".png" if alpha or raw else ".jpg")))
+        image.save()
+        bpy.data.images.remove(image)
+
+    def normals(name, h, amp):
+        """用相邻像素的高度差求切线空间法线。"""
+        dv, du = np.gradient(h)
+        normal = np.dstack((-du*amp, -dv*amp, np.ones_like(h)))
+        normal /= np.linalg.norm(normal,axis=-1,keepdims=True)
+        save(name, normal*0.5 + 0.5, raw=True)
+
+    image = bpy.data.images.load(str(ROOT/"art/pine.jpg"))
+    image.scale(896,448)
+    grain = np.array(image.pixels[:]).reshape(448,896,4)[:,:,1]
+    bpy.data.images.remove(image)
+    normals("grain", grain, 2.85)
+    save("rough", np.repeat((0.63-grain[:,:,None]*0.37)[::2,::2],3,axis=2), raw=True)
+
+    y, x = np.mgrid[-1:1:512j,-1:1:512j]
+    radius = np.hypot(x-0.08, y+0.12) + 0.019*np.cos(x*12+y*4) + 0.006*np.sin(y*31-x*17)
+    rings = np.sin(radius*213 + np.sin(radius*35)*1.88)
+    grain = rng.normal(0,0.055,x.shape)
+    save("rings", (0.83-0.28*rings**8+grain)[...,None] * [0.75,0.37,0.141])
+    textiles = grain*2 + 0.06*np.cos(x*341+y*130) * np.cos(y*195-x*54)
+    loops = sum(np.sin(236*(x*sin_a+y*cos_a)+np.sin(60*x+44*y))
+                for sin_a,cos_a in [(1,.13),(.35,1),(-.65,.76)])
+    textiles += .041*loops
+    save("fleece", (0.69+textiles)[...,None]*[1,0.92,0.83])
+    normals("nap", textiles,2.81)
+    stone = grain*1.9
+    for size in (8,16,32,64,128):
+        noise = rng.normal(0,.049,(size,size))
+        p,q = np.mgrid[0:512,0:512] * size / 512
+        u,v = p.astype(int),q.astype(int)
+        a,b = p-u,q-v
+        stone += (noise[u,v]*(1-a)+noise[(u+1)%size,v]*a)*(1-b) + (
+            noise[u,(v+1)%size]*(1-a)+noise[(u+1)%size,(v+1)%size]*a)*b
+    save("granite", (0.24+stone)[...,None]*[.78,.92,1.08])
+    normals("rock", stone, 3.1)
+    save("bark", (0.12+grain*0.7+0.033*np.sin(x*167+3*np.sin(8*y+2*np.cos(x*54))))[...,None]
+         * [1.2,0.79,0.53])
+    wave = sum(np.cos(x*rng.uniform(-13,13)+y*rng.uniform(16,180)+rng.random()*6)
+               for _ in range(18)) / 18
+    normals("waves", wave, 0.44)
+    # 每束火焰有独立的弯折和焰心，叠在两片有间距的炉内平面上。
+    v = (y+1)*.5
+    flame = np.zeros_like(x)
+    core = np.zeros_like(x)
+    curl = sum(np.sin(x*rng.uniform(7,55)+v*rng.uniform(14,88)+rng.uniform(-3,3))*.008
+               for _ in range(13))
+    for i in range(22):
+        base = rng.uniform(-.89,.89)
+        height = rng.uniform(.39,1.04) * (1-.374*abs(base))
+        size = rng.uniform(.082,.196)
+        t = np.clip(v/height,0,1)
+        center = base*(1-t*.196) + sin_wave(t,i) + curl*.84
+        width = size * np.maximum(.008, (1-t)**.84)
+        noise = 1 + np.sin(v*39+x*12+i)*.31 + .22*np.sin(v*67-x*48)
+        distance = abs(x-center) / np.maximum(.001,width*noise)
+        mask = np.clip((1-t)*21,0,1)
+        flame = np.maximum(flame,np.exp(-distance**2*.72)*mask)
+        core = np.maximum(core,np.exp(-distance**2*2.7)*mask*(1-t)**.66)
+    color = np.dstack((np.ones_like(x),.077+.78*core**.64,.003+.119*core**2.1))
+    save("flame",np.dstack((color,flame**.72*np.clip((1-abs(x))*16,0,1))),True)
+    save("shade", np.dstack((np.zeros((*x.shape,3)), np.maximum(0,1-x*x-y*y)**2*0.79))[::4,::4], True)
+
+
+def materials(cache):
+    """创建 glTF 与 Cycles 共用的金属、木材和室外表面。"""
+    maps(cache)
+
+    def material(name, color="ffffff", rough=.78, metal=0, texture=None, normal=None, glow=None, alpha=None):
+        """贴图与直接配色二选一。glow 给灯罩及天空提供亮度。"""
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        mat.use_backface_culling = name not in ("Paper","Sky","Flames","Glass","Sea","Wool","Ice","Fir")
+        tree = mat.node_tree
+        p = tree.nodes.get("Principled BSDF")
+        p.inputs["Base Color"].default_value = (*linear(color),1)
+        p.inputs["Metallic"].default_value = metal
+        p.inputs["Roughness"].default_value = rough
+
+        def picture(path, raw=False):
+            """使用相同路径时复用同一图像，避免 GLB 重复打包。"""
+            im = bpy.data.images.load(str(path), check_existing=True)
+            if raw:
+                im.colorspace_settings.name = "Non-Color"
+            node = tree.nodes.new("ShaderNodeTexImage")
+            node.image = im
+            return node
+
+        if texture:
+            tex = picture((ROOT/"art" if texture in ("pine.jpg","rug.jpg","polar-sky.jpg") else cache)/texture)
+            if name != "Sky":
+                tree.links.new(tex.outputs["Color"],p.inputs["Base Color"])
+            if alpha == "map":
+                tree.links.new(tex.outputs["Alpha"],p.inputs["Alpha"])
+        if name == "Pine":
+            tree.links.new(picture(cache/"rough.png",True).outputs["Color"],p.inputs["Roughness"])
+        if normal:
+            n = tree.nodes.new("ShaderNodeNormalMap")
+            n.inputs["Strength"].default_value = 0.75
+            tree.links.new(picture(cache/(normal+".png"),True).outputs["Color"], n.inputs["Color"])
+            tree.links.new(n.outputs["Normal"], p.inputs["Normal"])
+        if glow:
+            if texture:
+                tree.links.new(tex.outputs["Color"],p.inputs["Emission Color"])
+            else:
+                p.inputs["Emission Color"].default_value = (*linear(color),1)
+            p.inputs["Emission Strength"].default_value = glow
+        if isinstance(alpha,float):
+            p.inputs["Alpha"].default_value = alpha
+
+    material("Pine", texture="pine.jpg", normal="grain")
+    material("Rug", texture="rug.jpg", normal="nap")
+    material("Wool", texture="fleece.jpg", normal="nap")
+    material("Bark", texture="bark.jpg", normal="rock")
+    material("Stone", texture="granite.jpg", normal="rock")
+    material("EndGrain", texture="rings.jpg")
+    material("Sky","000000",texture="polar-sky.jpg",glow=.76)
+    material("Sea","193c69",.17,.51,normal="waves")
+    material("Fir")
+    material("Ice",rough=.47)
+    material("Iron","292831",.41,.63)
+    material("Pewter","77757b",.29,.84)
+    material("Brass","e39b55",.28,.81)
+    material("Enamel",rough=.24)
+    material("Grounds",rough=.88)
+    material("Paper",rough=.97,alpha=.932)
+    material("JarGlass","b9e4f2",.16,.46,alpha=.237)
+    material("Cloud","ffde9c",glow=2.75)
+    material("Ember","f8370c",glow=1.95)
+    material("Glass","99bee8",.12,.5,alpha=.045)
+    material("Contact","000000",texture="shade.png",alpha="map")
+    material("Flames",texture="flame.png",glow=3.27,alpha="map")
+
+
+def cycles_tint():
+    """GLB 用 COLOR_0 乘以基础色。为 Cycles 在导出后接入同一层颜色。"""
+    for mat in bpy.data.materials:
+        if not mat.node_tree or mat.name in ("Sky","Flames","Contact"):
+            continue
+        tree = mat.node_tree
+        p = tree.nodes.get("Principled BSDF")
+        if not p:
+            continue
+        base = p.inputs["Base Color"]
+        mix = tree.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = 1
+        if base.is_linked:
+            tree.links.new(base.links[0].from_socket,mix.inputs[1])
+        else:
+            mix.inputs[1].default_value = base.default_value
+        tint = tree.nodes.new("ShaderNodeVertexColor")
+        tint.layer_name = "Tint"
+        tree.links.new(tint.outputs["Color"],mix.inputs[2])
+        tree.links.new(mix.outputs["Color"],base)
