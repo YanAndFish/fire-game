@@ -8,7 +8,7 @@ import bpy
 
 def bake():
     """只计算临近物体对环境光的遮挡。活动物件不在桌面留下永久阴影。"""
-    groups = {"Cabin","Entrance","WoodRack","CoffeeCounter","SupplyBench","Chair","Stove",
+    groups = {"Cabin","Entrance","WoodRack","CoffeeCounter","SupplyBench","Chair","Stove","HearthCarrier","ChimneyCollar",
               "WallDial","SideStump","Block","Towel","DeskLamp","Carpet","HandMill","BeanJar","Trivet"}
     objects = [obj for obj in bpy.data.objects if obj.type=="MESH" and obj.parent and
                obj.parent.name in groups and obj.active_material.name not in

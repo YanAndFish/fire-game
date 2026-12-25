@@ -2,7 +2,7 @@
 
 import math
 from math import cos, sin
-from mesh import ANCHOR, TAU, Part, Vector, rng, linear
+from mesh import ANCHOR, TAU, Part, Vector, rng
 from room import wood_block, OAK, WALNUT
 
 ANGLE = -.65
@@ -39,39 +39,113 @@ def billets(part, start, end, radius, tint=1, split=False):
                                    tint,[(0,0),(.45,0),(.45,.15),(0,.15)])
 
 
+def slate(stove):
+    """整片板岩保留原地脚高度。两级内缩的底座在石板下留出阴影缝。"""
+    stove.box((0,.046,-.097),(1.422,.092,1.246),"Iron",.41,.009)
+    stove.box((0,.099,-.097),(1.39,.014,1.216),"Iron",.18,.003)
+    stove.shadow((0,.002,-.097),1.41,1.27)
+    for x in (-.61,0,.61):
+        stove.shadow((x,.002,.468),.647,.272)
+
+    # 台面和侧面分开计算法线。圆角沿着同一组弧线收边。
+    outline = []
+    for corner in range(4):
+        r = .082 if corner < 2 else .032
+        cx = (.793-r) * (1 if corner in (0,3) else -1)
+        cz = (.7025-r) * (1 if corner < 2 else -1) - .097
+        for step in range(9):
+            angle = (corner + step/8) * math.pi/2
+            outline.append((cx,cz,r,cos(angle),sin(angle)))
+    shape = [(0.106,.007),(.112,0),(.155,0),(.160,.002),(.162,.006)]
+    rings = [[(x+(r-d)*u,h,z+(r-d)*v) for x,z,r,u,v in outline] for h,d in shape]
+    surface = stove.batch("Slate")
+    n = len(outline)
+    for k,points in ((1,rings[0]),(-1,rings[-1])):
+        surface.add(points,[tuple(range(n))[::k]],uv=[(x,z) for x,_,z in points])
+    for i,(lower,upper) in enumerate(zip(rings,rings[1:])):
+        faces = [(j,j+n,(j+1)%n+n,(j+1)%n) for j in range(n)]
+        surface.add(lower+upper,faces,(.5,.71,.93,1)[i],
+                    [(x+z,y) for x,y,z in lower+upper])
+
+
+def flue(stove):
+    """烟管铅直穿过屋面。薄护圈的上下沿顺着屋顶坡度裁切。"""
+    x,z = .121,-.281
+    stove.lathe((x,1.363,z),[(.163,0),(.161,.037),(.138,.064),(.118,.067),(.118,1.884)],
+                "Iron",n=44)
+    for y in (1.84,2.391):
+        stove.lathe((x,y,z),[(.117,0),(.123,.004),(.123,.026),(.117,.03)],"Iron",n=44)
+        stove.lathe((x,y,z),[(.122,.009),(.125,.011),(.125,.017),(.122,.019)],"Brass",.36,n=44)
+    cx = CENTER[0]+x*cos(ANGLE)+z*sin(ANGLE)
+    cz = CENTER[2]-x*sin(ANGLE)+z*cos(ANGLE)
+    collar = Part("ChimneyCollar",(cx,4.535-.68*cx-.0675*math.hypot(1,.68),cz))
+    verts,faces = [],[]
+    n = 64
+    for row,(r,dy) in enumerate(((.116,-.06),(.134,-.056),(.14,-.029),(.198,-.024),
+                                 (.205,-.017),(.205,.006))):
+        for j in range(n):
+            dx = r*cos(TAU*j/n)
+            verts.append((dx,dy-.68*dx,r*sin(TAU*j/n)))
+            if row:
+                a,b = (row-1)*n+j,(row-1)*n+(j+1)%n
+                faces.append((a,a+n,b+n,b))
+    collar.batch("Iron").add(verts,faces,.58)
+    collar.finish()
+
+
+def carrier(stove):
+    """把四块备用柴束在低矮的铁架里。整架与可拾取的柴分开命名。"""
+    rack = Part("HearthCarrier",(.648,.162,.267),parent=stove)
+    rack.shadow((0,.002,0),.19,.337)
+    # 两条扁铁在底部弯成 U 形，前后通透，劈柴的端面朝炉门一侧。
+    for z in (-.144,.144):
+        path = [(-.127,.233),(-.117,.066),(-.108,.041),(-.09,.024),(-.063,.018),
+                (.063,.018),(.09,.024),(.108,.041),(.117,.066),(.127,.233)]
+        for (a,b),(c,d) in zip(path,path[1:]):
+            rack.beam((a,b,z),(c,d,z),.012,.027,"Iron",.86,.002)
+        for side in (-1,1):
+            rack.box((side*.075,.009,z),(.043,.018,.035),"Iron",edge=.003)
+            rack.shadow((side*.075,.001,z),.055,.088)
+    for side in (-1,1):
+        x = side*.123
+        rack.box((x,.225,0),(.012,.023,.352),"Iron",edge=.004)
+        rack.rod((x-side*.012,.225,0),(x+side*.014,.225,0),.009,"Brass",.41)
+    strap = [(-.127,.213),(-.129,.268),(-.106,.344),(-.066,.401),(-.029,.419),
+             (.029,.419),(.066,.401),(.106,.344),(.129,.268),(.127,.213)]
+    for (a,b),(c,d) in zip(strap,strap[1:]):
+        rack.beam((a,b,0),(c,d,0),.006,.038,"Leather",edge=.0015)
+
+    for i,(x,y,roll,front) in enumerate(((-.052,.105,.04,.221),(.051,.107,-.06,.19),
+                                         (-.051,.186,-.084,.213),(.049,.185,.09,.235))):
+        # 从一个扇形断面挤出四分之一原木，两块劈面和带皮弧面分开铺纹理。
+        edge = [(0,0)]
+        for j in range(11):
+            angle = -.75*math.pi+j*math.pi/20+roll
+            r = .081+.002*sin(7*j+i)
+            edge.append((r*cos(angle),r*sin(angle)))
+        ends = [[(x+u,y+v,z) for u,v in edge] for z in (-.209,front)]
+        for j,points in enumerate(ends):
+            rack.batch("EndGrain").add(points,[tuple(range(12))[::2*j-1]],1,
+                                      [(.5+u*2,.5+v*2) for u,v in edge])
+        for j in range(12):
+            k = (j+1)%12
+            mat = "Pine" if j in (0,11) else "Bark"
+            rack.batch(mat).add([ends[0][j],ends[0][k],ends[1][k],ends[1][j]],[(0,1,2,3)],
+                                1,[(0,j*.03),(0,(j+1)*.03),(.45,(j+1)*.03),(.45,j*.03)])
+    rack.finish()
+
+
 def stove():
     """方门左侧为铰链，炉顶锚点刚好落在最上层铁板。"""
     stove = Part("Stove",CENTER,ANGLE)
-    stove.box((0,.081,-.097),(1.586,.162,1.405),"Stone",.87,.031)
-    stove.shadow((0,.003,-.097),1.395,1.268)
-    stove.box((0,1.258,-.719),(1.547,2.208,.122),"Stone",.214)
-    for j in range(9):
-        cuts = [-.784, -.48 if j%2 else -.244, .12 if j%2 else .335, .784]
-        for x0,x1 in zip(cuts,cuts[1:]):
-            x = (x0+x1)*.5
-            y = .283+j*.246
-            w = (x1-x0)*.5-.005
-            shape = [(-.93,-.98),(-.42,-1),(.71,-1),(.97,-.68),(1,.71),
-                     (.73,.99),(-.26,.97),(-.88,.85),(-1,.63),(-.99,-.78)]
-            count = len(shape)
-            verts,uv,faces,colors = [],[],[],[]
-            shade = rng.uniform(.65,.99)
-            for k,(r,z) in enumerate(((1,-.745),(1,-.601),(.888,-.544),(.637,-.519))):
-                for i,(u,v) in enumerate(shape):
-                    px = x+u*w*r+rng.uniform(-.007,.007)
-                    py = y+v*.124*r+rng.uniform(-.009,.009)
-                    verts.append((px,py,z+rng.uniform(-.022,.022)))
-                    uv.append((px*1.63,py*1.63))
-                    colors.append(linear(shade*rng.uniform(.65,.99)))
-                    if k:
-                        a,b = (k-1)*count+i,(k-1)*count+(i+1)%count
-                        faces.append((a,b,b+count,a+count))
-            faces.append(tuple(range(3*count,4*count)))
-            stove.batch("Stone").add(verts,faces,colors,uv)
-    collar = Part("ChimneyCollar",(2.574,2.698,-1.575))
-    collar.box((0,0,0),(.532,.081,.474),"Iron",.82,.013,rot=(0,0,-.597))
-    collar.lathe((0,-.153,0),[(.117,0),(.144,.018),(.151,.181)],"Iron",.82,n=32)
-    collar.finish()
+    # 给炉台单独分配随机数区间，使它的细节变化不移动窗外的树和冰山。
+    start = rng.getstate()
+    slate(stove)
+    flue(stove)
+    carrier(stove)
+    rng.setstate(start)
+    for _ in range(4353):
+        rng.random()
     for side in (-1,1):
         for z in (-.293,.295):
             stove.box((side*.392,.253,z),(.081,.185,.102),"Iron",.7,.01,
@@ -88,10 +162,6 @@ def stove():
     stove.box((0,.421,.382),(.583,.107,.023),"Pewter",.12)
     for i in range(4):
         stove.box(((i-1.5)*.122,.425,.397),(.103,.031,.012),"Iron",.16)
-    stove.lathe((.121,1.363,-.281),[(.163,0),(.161,.037),(.138,.064),(.118,.067),(.118,1.884)],
-                "Iron",n=44)
-    for y in (1.438,1.883,2.441,2.945):
-        stove.lathe((.121,y,-.281),[(.116,0),(.129,.004),(.129,.037),(.116,.041)],"Pewter",.34,n=36)
     for i in range(178):
         x,z = rng.uniform(-.377,.377),rng.uniform(-.278,.32)
         r = rng.uniform(.008,.041)

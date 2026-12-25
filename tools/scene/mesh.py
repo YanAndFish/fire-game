@@ -66,7 +66,7 @@ class Batch:
         data.from_pydata(self.points, [], self.faces, shade_flat=False)
         data.update()
         data.materials.append(bpy.data.materials[material])
-        if material in ("Pine", "Rug", "Sky", "Wool", "Stone", "EndGrain", "Bark", "Sea", "Flames", "Contact"):
+        if material in ("Pine", "Rug", "Sky", "Wool", "Stone", "Slate", "EndGrain", "Bark", "Sea", "Flames", "Contact"):
             uv = data.uv_layers.new()
             uv.data.foreach_set("uv", [v for loop in data.loops for v in self.uv[loop.vertex_index]])
         if material not in ("Sky", "Flames", "Contact"):

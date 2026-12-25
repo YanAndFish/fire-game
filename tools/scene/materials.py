@@ -126,7 +126,7 @@ def materials(cache):
             tree.links.new(picture(cache/"rough.png",True).outputs["Color"],p.inputs["Roughness"])
         if normal:
             n = tree.nodes.new("ShaderNodeNormalMap")
-            n.inputs["Strength"].default_value = 0.75
+            n.inputs["Strength"].default_value = 0.12 if name == "Slate" else 0.75
             tree.links.new(picture(cache/(normal+".png"),True).outputs["Color"], n.inputs["Color"])
             tree.links.new(n.outputs["Normal"], p.inputs["Normal"])
         if glow:
@@ -142,6 +142,8 @@ def materials(cache):
     material("Rug", texture="rug.jpg", normal="nap")
     material("Wool", texture="fleece.jpg", normal="nap")
     material("Bark", texture="bark.jpg", normal="rock")
+    material("Slate","56504b",rough=.68,normal="rock")
+    material("Leather","6f4027",rough=.56)
     material("Stone", texture="granite.jpg", normal="rock")
     material("EndGrain", texture="rings.jpg")
     material("Sky","000000",texture="polar-sky.jpg",glow=.76)
