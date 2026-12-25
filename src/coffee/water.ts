@@ -57,7 +57,7 @@ export function createWaterStream(scene: Scene) {
   }
 }
 
-/** 创建两簇蒸汽，分别用于壶盖和滤杯。 */
+/** 创建用于壶盖、滤杯和陶杯的蒸汽。 */
 export function createSteam(scene: Scene) {
   const size = 32
   const pixels = new Uint8Array(size * size * 4)
@@ -75,7 +75,7 @@ export function createSteam(scene: Scene) {
   texture.minFilter = LinearFilter
   texture.needsUpdate = true
 
-  const plumes = [0, 1].map(() => Array.from({ length: 6 }, () => {
+  const plumes = [0, 1, 2].map(() => Array.from({ length: 6 }, () => {
     const sprite = new Sprite(new SpriteMaterial({
       map: texture, color: '#d7e0dd', transparent: true, depthWrite: false,
     }))

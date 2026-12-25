@@ -3,6 +3,7 @@ import {
   getCabinFeedback, type SimulationEvent, type SimulationState,
 } from '../simulation/index.ts'
 import { BREW_ML } from '../simulation/state.ts'
+import { createCoffeeSound, type CoffeeAudio } from './sound.ts'
 import { createSteam, createWaterStream } from './water.ts'
 
 /** 手冲画面需要的木屋场景。 */
@@ -13,6 +14,8 @@ interface CoffeeView {
   camera: PerspectiveCamera
   /** 用于放置水流和蒸汽的场景。 */
   scene: Scene
+  /** 木屋的共用播放器。省略时只更新画面。 */
+  audio?: CoffeeAudio
 }
 
 const UP = new Vector3(0, 1, 0)
@@ -26,7 +29,7 @@ const BLOOM_SECONDS = 1.16
 const SIP_SECONDS = 1.04
 
 /** 让咖啡器具跟随游戏状态。短按动作由已生效的模拟事件驱动。 */
-export function createCoffeeEffects({ model, camera, scene }: CoffeeView) {
+export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView) {
   const restore: (() => void)[] = []
 
   /** 读取模型部件并记录创建模块之前的位置和可见性。 */
@@ -63,6 +66,7 @@ export function createCoffeeEffects({ model, camera, scene }: CoffeeView) {
   const table = part('SideTable')
   const water = createWaterStream(scene)
   const steam = createSteam(scene)
+  const sound = audio && createCoffeeSound(audio)
 
   const kettleRest = kettle.position.clone()
   const kettleRestRotation = kettle.quaternion.clone()
@@ -103,11 +107,13 @@ export function createCoffeeEffects({ model, camera, scene }: CoffeeView) {
   let beans = 0
   let kettleSteam = 0
   let brewerSteam = 0
+  let cupHeatSeconds = 0
   let flow: 'fill' | 'pour' | null = null
 
   return {
     /** 播放一次已完成的接水、闷蒸、取豆、放纸或饮用动作。 */
     onEvent(event: SimulationEvent) {
+      sound?.onEvent(event)
       if (event.type !== 'action') return
       switch (event.action) {
         case 'fill-kettle':
@@ -120,6 +126,9 @@ export function createCoffeeEffects({ model, camera, scene }: CoffeeView) {
           break
         case 'bloom':
           bloom = BLOOM_SECONDS
+          break
+        case 'pour':
+          cupHeatSeconds = 150
           break
         case 'drink':
           sip = SIP_SECONDS
@@ -258,6 +267,8 @@ export function createCoffeeEffects({ model, camera, scene }: CoffeeView) {
       }
       if (flow === null) water.hide()
 
+      sound?.update(state, flow, kettle.getWorldPosition(tip).distanceTo(camera.getWorldPosition(direction)))
+
       const feedback = getCabinFeedback(state)
       const hot = state.kettle.waterMl ? MathUtils.smoothstep(state.kettle.waterC, 66, 99) : 0
       kettleSteam = MathUtils.damp(kettleSteam, hot, 2.7, dt)
@@ -266,11 +277,16 @@ export function createCoffeeEffects({ model, camera, scene }: CoffeeView) {
       steam.draw(0, tip, time, kettleSteam, feedback.draftStrength)
       wet.getWorldPosition(tip)
       steam.draw(1, tip, time, brewerSteam, feedback.draftStrength)
+      cupHeatSeconds = Math.max(0, cupHeatSeconds - dt)
+      cup.localToWorld(tip.set(0, 0.123, 0))
+      const cupSteam = cup.visible && brew.cup !== 'empty' ? 0.60 * Math.sqrt(cupHeatSeconds / 150) : 0
+      steam.draw(2, tip, time, cupSteam, feedback.draftStrength)
       ready = true
     },
 
     /** 释放水流与蒸汽资源，并将器具放回创建模块前的位置。 */
     dispose() {
+      sound?.dispose()
       water.dispose()
       steam.dispose()
       for (const reset of restore) reset()

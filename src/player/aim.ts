@@ -11,6 +11,8 @@ export interface AimTarget {
   readonly position: Vector3
   /** 瞄准时允许从中心偏离的距离，单位为米。 */
   readonly radius: number
+  /** 最远操作距离，单位为米。省略时使用普通操作距离。 */
+  readonly reach?: number
   /** 指向可操作侧的单位向量。省略时可以从任意侧操作。 */
   readonly normal?: Vector3
   /** 目标所在家具的碰撞体名称。家具本身可以包住操作点。 */
@@ -35,7 +37,7 @@ export function createAimPicker(colliders: readonly CabinCollider[]) {
       offset.subVectors(target.position, ray.origin)
       const distance = offset.length()
       const depth = offset.dot(ray.direction)
-      if (depth <= 0 || distance > INTERACTION_REACH) continue
+      if (depth <= 0 || distance > (target.reach ?? INTERACTION_REACH)) continue
       if (target.normal && offset.dot(target.normal) >= 0) continue
       const missSquared = Math.max(0, distance ** 2 - depth ** 2)
       const angle = missSquared / depth ** 2
