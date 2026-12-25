@@ -1,0 +1,112 @@
+import {
+  BufferAttribute, BufferGeometry, DataTexture, LinearFilter, MathUtils, Mesh, MeshBasicMaterial,
+  RGBAFormat, Scene, Sprite, SpriteMaterial, Vector3,
+} from 'three'
+
+/** 在两个实际出水位置之间绘制细水流。整个过程中复用同一段网格。 */
+export function createWaterStream(scene: Scene) {
+  const sides = 6
+  const segments = 12
+  const vertices = new Float32Array((segments + 1) * sides * 3)
+  const triangles: number[] = []
+  for (let row = 0; row < segments; row++) {
+    for (let side = 0; side < sides; side++) {
+      const a = row * sides + side
+      const b = row * sides + (side + 1) % sides
+      triangles.push(a, b, a + sides, b, b + sides, a + sides)
+    }
+  }
+  const geometry = new BufferGeometry()
+  const position = new BufferAttribute(vertices, 3)
+  geometry.setAttribute('position', position)
+  geometry.setIndex(triangles)
+
+  const material = new MeshBasicMaterial({ color: '#bed7de', transparent: true, depthWrite: false })
+  const stream = new Mesh(geometry, material)
+  stream.frustumCulled = false
+  stream.visible = false
+  scene.add(stream)
+
+  return {
+    /** 更新水流形状。向下时逐渐收细，细微的粗细变化会沿水流向下移动。 */
+    draw(start: Vector3, end: Vector3, time: number, fromTap: boolean) {
+      stream.visible = true
+      material.opacity = fromTap ? 0.54 : 0.73
+      for (let row = 0; row <= segments; row++) {
+        const t = row / segments
+        const radius = (fromTap ? 0.003 : 0.0019) * (1 - 0.40 * t)
+          * (1 + 0.14 * Math.sin(28 * t - 16 * time))
+        for (let side = 0; side < sides; side++) {
+          const angle = side * Math.PI * 2 / sides
+          position.setXYZ(row * sides + side,
+            MathUtils.lerp(start.x, end.x, t) + radius * Math.cos(angle),
+            MathUtils.lerp(start.y, end.y, t ** 1.42),
+            MathUtils.lerp(start.z, end.z, t) + radius * Math.sin(angle))
+        }
+      }
+      position.needsUpdate = true
+    },
+    /** 隐藏当前水流。 */
+    hide() { stream.visible = false },
+    /** 移除水流并释放网格和材质。 */
+    dispose() {
+      stream.removeFromParent()
+      geometry.dispose()
+      material.dispose()
+    },
+  }
+}
+
+/** 创建两簇蒸汽，分别用于壶盖和滤杯。 */
+export function createSteam(scene: Scene) {
+  const size = 32
+  const pixels = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size * 2 - 1
+      const v = (y + 0.5) / size * 2 - 1
+      const density = Math.max(0, 1 - u * u - v * v) ** 2
+      const i = (y * size + x) * 4
+      pixels.set([255, 255, 255, 255 * density * (0.8 + 0.2 * Math.cos(7 * u + 5 * v))], i)
+    }
+  }
+  const texture = new DataTexture(pixels, size, size, RGBAFormat)
+  texture.magFilter = LinearFilter
+  texture.minFilter = LinearFilter
+  texture.needsUpdate = true
+
+  const plumes = [0, 1].map(() => Array.from({ length: 6 }, () => {
+    const sprite = new Sprite(new SpriteMaterial({
+      map: texture, color: '#d7e0dd', transparent: true, depthWrite: false,
+    }))
+    sprite.visible = false
+    scene.add(sprite)
+    return sprite
+  }))
+  return {
+    /** 在给定位置更新蒸汽。强度为 0 时隐藏整簇蒸汽。 */
+    draw(plume: number, origin: Vector3, seconds: number, intensity: number, draft: number) {
+      for (const [i, sprite] of plumes[plume].entries()) {
+        sprite.visible = intensity > 0.01
+        if (!sprite.visible) continue
+        const life = (seconds * 0.76 + i / 6) % 1
+        const fade = Math.sin(Math.PI * life)
+        const curl = 0.025 * life * Math.sin(i * 2.4 + seconds + life * 4)
+        sprite.position.set(origin.x + curl + 0.11 * draft * life,
+          origin.y + 0.015 + life * (0.19 + intensity * 0.13),
+          origin.z + 0.01 * Math.cos(i * 4) + 0.055 * draft * life)
+        sprite.scale.set(0.038 + 0.123 * life, 0.058 + 0.17 * life, 1)
+        sprite.material.opacity = 0.17 * intensity * fade * fade
+        sprite.material.rotation = curl * 15
+      }
+    },
+    /** 移除蒸汽并释放共用贴图和各自的材质。 */
+    dispose() {
+      for (const sprite of plumes.flat()) {
+        sprite.removeFromParent()
+        sprite.material.dispose()
+      }
+      texture.dispose()
+    },
+  }
+}
