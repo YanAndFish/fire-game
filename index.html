@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a1119" />
+    <link rel="icon" href="data:," />
+    <title>极夜木屋</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="cabin" aria-label="极夜中的木屋，窗外有雪松，右侧有铸铁壁炉"></canvas>
+      <header class="masthead">
+        <span class="masthead-line" aria-hidden="true"></span>
+        <h1>极夜木屋</h1>
+      </header>
+      <p id="status" class="status" role="status">正在打开木屋…</p>
+      <section class="controls" aria-label="灯光样片">
+        <button id="fire" type="button" aria-pressed="true" disabled>
+          <span class="indicator fire-indicator" aria-hidden="true"></span>
+          炉火
+          <span class="value" aria-hidden="true">燃烧</span>
+        </button>
+        <button id="window" type="button" aria-pressed="true" disabled>
+          <span class="indicator window-indicator" aria-hidden="true"></span>
+          窗户
+          <span class="value" aria-hidden="true">打开</span>
+        </button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

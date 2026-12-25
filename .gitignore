@@ -1,0 +1,6 @@
+.DS_Store
+.studio/
+node_modules/
+dist/
+__pycache__/
+*.blend1
