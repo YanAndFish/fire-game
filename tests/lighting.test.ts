@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { Quaternion, Vector3 } from 'three'
 import plan from '../src/view/cabin.json' with { type: 'json' }
 import { fireFrame } from '../src/view/fire-frame.ts'
 
@@ -78,6 +79,26 @@ test('拾柴点只落在劈好的柴堆内', () => {
   const hits = plan.colliders.filter(({ min, max }) =>
     point.every((value, i) => value >= min[i] && value <= max[i]))
   assert.deepEqual(hits.map(({ name }) => name), ['SplitPile'])
+})
+
+test('板岩炉台靠近通道的前角在碰撞范围内', () => {
+  const stove = node('Stove')
+  const origin = new Vector3().fromArray(stove.translation)
+  const rotation = new Quaternion().fromArray(stove.rotation)
+  const corner = positions('Stove_Slate')
+    .map((point) => new Vector3().fromArray(point).applyQuaternion(rotation).add(origin))
+    .reduce((front, next) => next.z > front.z ? next : front)
+  assert.ok(plan.colliders.some(({ min, max }) =>
+    corner.toArray().every((value, i) => value >= min[i] && value <= max[i])))
+})
+
+test('左窗两枚铰链都穿过窗扇的旋转轴', () => {
+  const [pivotX, , pivotZ] = node('WindowSash').translation
+  const hinges = positions('Cabin_Brass')
+  for (const height of [0.965, 1.739]) {
+    assert.ok(hinges.some(([x, y, z]) =>
+      Math.abs(y - height) < 0.07 && Math.hypot(x - pivotX, z - pivotZ) < 0.001))
+  }
 })
 
 test('开窗时，木框和铜把手一起绕左铰链转向室外', () => {

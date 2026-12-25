@@ -57,15 +57,19 @@ def room():
         shell.beam((0,4.166,-2.977),(side*2.91,2.188,-2.977),.061,.168,tint=WALNUT)
     shell.box((-2.16,2.043,-2.97),(1.33,.098,.18),tint=WALNUT)
     shell.box((-2.16,.672,-2.97),(1.33,.089,.18),tint=WALNUT)
+    # 沿窗扇转轴安装两枚铜铰链。固定销伸进左侧立柱，开窗时转轴留在窗框上。
+    hinge_x, hinge_z = -2.75, -2.947
     for y in (.965,1.739):
-        shell.rod((-2.738,y-.068,-2.883),(-2.738,y+.068,-2.883),.022,"Brass")
+        shell.rod((hinge_x,y-.068,hinge_z),(hinge_x,y+.068,hinge_z),.022,"Brass")
+        for offset in (-.039,.039):
+            shell.rod((-2.821,y+offset,hinge_z),(hinge_x,y+offset,hinge_z),.009,"Brass")
     for side in (-1,1):
         for i in range(7):
             shell.shadow((side*3.426,.001,i-3),.406,1.166)
             shell.shadow((i-3,.001,side*3.021),1.162,.431)
     shell.finish()
 
-    sash = Part("WindowSash",(-2.75,.721,-2.947))
+    sash = Part("WindowSash",(hinge_x,.721,hinge_z))
     for x in (.038,.604,1.166):
         sash.box((x,.63,0),(.044 if x==.604 else .077,1.26,.092),tint=OAK,edge=.009)
     for y in (.037,.627,1.223):

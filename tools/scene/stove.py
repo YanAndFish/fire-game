@@ -275,8 +275,10 @@ def back_wall():
             uv.append((i/162,end*.29))
         if i:
             k = i*2
-            faces.extend([(k-2,k-1,k+1,k),(k,k+1,k-1,k-2)])
-    tinder.batch("Pine").add(verts,faces,"f2ebe3",uv)
+            faces.append((k-2,k-1,k+1,k))
+    # 桦皮卷的两面各用一套顶点，避免相反朝向的法线相互抵消。
+    for sign in (1,-1):
+        tinder.batch("Pine").add(verts,[face[::sign] for face in faces],"f2ebe3",uv)
     for offset in (-.006,.006):
         tinder.tube([(.073*cos(i*TAU/35),.073*sin(i*TAU/35),offset) for i in range(36)],
                     .0045,"Wool","a07a4c",n=7)
