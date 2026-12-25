@@ -37,6 +37,9 @@ def maps(cache):
         save(name, normal*0.5 + 0.5, raw=True)
 
     image = bpy.data.images.load(str(ROOT/"art/pine.jpg"))
+    # 颜色保留细纤维。法线图只取较宽的沟槽，远看时木板上的反光更连贯。
+    wood = np.array(image.pixels[:]).reshape(image.size[1],image.size[0],4)[:,:,:3]**2.2
+    save("timber", wood * (wood[:,:,:1]*1.32)**1.8)
     image.scale(896,448)
     grain = np.array(image.pixels[:]).reshape(448,896,4)[:,:,1]
     bpy.data.images.remove(image)
@@ -47,7 +50,14 @@ def maps(cache):
     radius = np.hypot(x-0.08, y+0.12) + 0.019*np.cos(x*12+y*4) + 0.006*np.sin(y*31-x*17)
     rings = np.sin(radius*213 + np.sin(radius*35)*1.88)
     grain = rng.normal(0,0.055,x.shape)
-    save("rings", (0.83-0.28*rings**8+grain)[...,None] * [0.75,0.37,0.141])
+    # 径向细裂从边缘向心收窄，断面中心保留完整年轮。
+    knots = .84-.38*np.maximum(0,rings)**3+grain
+    for i in range(13):
+        angle = 2.4*i
+        along = x*np.cos(angle)+y*np.sin(angle)
+        across = y*np.cos(angle)-x*np.sin(angle)+.009*np.sin(31*along+i)
+        knots -= .56*np.clip((along-.25-.04*(i%9))*2,0,1)*np.exp(-8000*across**2)
+    save("rings",knots[...,None]*[.78,.45,.218])
     textiles = grain*2 + 0.06*np.cos(x*341+y*130) * np.cos(y*195-x*54)
     loops = sum(np.sin(236*(x*sin_a+y*cos_a)+np.sin(60*x+44*y))
                 for sin_a,cos_a in [(1,.13),(.35,1),(-.65,.76)])
@@ -64,8 +74,11 @@ def maps(cache):
             noise[u,(v+1)%size]*(1-a)+noise[(u+1)%size,(v+1)%size]*a)*b
     save("granite", (0.24+stone)[...,None]*[.78,.92,1.08])
     normals("rock", stone, 3.1)
-    save("bark", (0.12+grain*0.7+0.033*np.sin(x*167+3*np.sin(8*y+2*np.cos(x*54))))[...,None]
-         * [1.2,0.79,0.53])
+    save("slate",(.12+stone*.32)[...,None]*[.75,.81,.92])
+    splits = np.sin(56*x+1.7*np.sin(8*y+5*np.cos(17*x))+.42*np.sin(y*31+x*17))
+    bark = .17 + .46*stone + .055*np.sin(171*x+2*np.cos(13*y+x*3)) - .128*splits**16
+    save("bark",bark[...,None]*[1,.669,.482])
+    normals("bark-grooves", bark, 3.1)
     wave = sum(np.cos(x*rng.uniform(-13,13)+y*rng.uniform(16,180)+rng.random()*6)
                for _ in range(18)) / 18
     normals("waves", wave, 0.44)
@@ -82,12 +95,12 @@ def maps(cache):
         t = np.clip(v/height,0,1)
         center = base*(1-t*.196) + sin_wave(t,i) + curl*.84
         width = size * np.maximum(.008, (1-t)**.84)
-        noise = 1 + np.sin(v*39+x*12+i)*.31 + .22*np.sin(v*67-x*48)
+        noise = 1 + np.sin(v*39+x*12+i)*.24 + .18*np.sin(v*67-x*48)
         distance = abs(x-center) / np.maximum(.001,width*noise)
         mask = np.clip((1-t)*21,0,1)
-        flame = np.maximum(flame,np.exp(-distance**2*.72)*mask)
+        flame = np.maximum(flame,np.exp(-distance**2*.94)*mask)
         core = np.maximum(core,np.exp(-distance**2*2.7)*mask*(1-t)**.66)
-    color = np.dstack((np.ones_like(x),.077+.78*core**.64,.003+.119*core**2.1))
+    color = np.dstack((np.ones_like(x),.091+.81*core**.92,.003+.356*core**1.74))
     save("flame",np.dstack((color,flame**.72*np.clip((1-abs(x))*16,0,1))),True)
     save("shade", np.dstack((np.zeros((*x.shape,3)), np.maximum(0,1-x*x-y*y)**2*0.79))[::4,::4], True)
 
@@ -117,7 +130,7 @@ def materials(cache):
             return node
 
         if texture:
-            tex = picture((ROOT/"art" if texture in ("pine.jpg","rug.jpg","polar-sky.jpg") else cache)/texture)
+            tex = picture((ROOT/"art" if texture in ("rug.jpg","polar-sky.jpg") else cache)/texture)
             if name != "Sky":
                 tree.links.new(tex.outputs["Color"],p.inputs["Base Color"])
             if alpha == "map":
@@ -126,7 +139,7 @@ def materials(cache):
             tree.links.new(picture(cache/"rough.png",True).outputs["Color"],p.inputs["Roughness"])
         if normal:
             n = tree.nodes.new("ShaderNodeNormalMap")
-            n.inputs["Strength"].default_value = 0.12 if name == "Slate" else 0.75
+            n.inputs["Strength"].default_value = 0.29 if name == "Slate" else 0.75
             tree.links.new(picture(cache/(normal+".png"),True).outputs["Color"], n.inputs["Color"])
             tree.links.new(n.outputs["Normal"], p.inputs["Normal"])
         if glow:
@@ -138,11 +151,11 @@ def materials(cache):
         if isinstance(alpha,float):
             p.inputs["Alpha"].default_value = alpha
 
-    material("Pine", texture="pine.jpg", normal="grain")
+    material("Pine", texture="timber.jpg", normal="grain")
     material("Rug", texture="rug.jpg", normal="nap")
     material("Wool", texture="fleece.jpg", normal="nap")
-    material("Bark", texture="bark.jpg", normal="rock")
-    material("Slate","56504b",rough=.68,normal="rock")
+    material("Bark", texture="bark.jpg", normal="bark-grooves")
+    material("Slate",texture="slate.jpg",rough=.46,normal="rock")
     material("Leather","6f4027",rough=.56)
     material("Stone", texture="granite.jpg", normal="rock")
     material("EndGrain", texture="rings.jpg")

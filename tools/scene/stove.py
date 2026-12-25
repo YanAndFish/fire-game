@@ -30,7 +30,8 @@ def billets(part, start, end, radius, tint=1, split=False):
         part.batch("Bark").add([p,q,r,s],[(0,1,2,3)],tint,
                                [(i/n,0),(i/n,1),((i+1)/n,1),((i+1)/n,0)])
     for ring,c,sign in zip(ends,(a,b),(1,-1)):
-        uv = [(.5+(p-c).dot(u)*1.35,.5+(p-c).dot(v)*1.35) for p in ring]
+        scale = .45/radius
+        uv = [(.5+(p-c).dot(u)*scale,.5+(p-c).dot(v)*scale) for p in ring]
         part.batch("EndGrain").add(ring+[c],[(i,i+1,n+1)[::sign] for i in range(n)],
                                    tint,uv+[(.5,.5)])
     if split:
@@ -43,7 +44,9 @@ def slate(stove):
     """整片板岩保留原地脚高度。两级内缩的底座在石板下留出阴影缝。"""
     stove.box((0,.046,-.097),(1.422,.092,1.246),"Iron",.41,.009)
     stove.box((0,.099,-.097),(1.39,.014,1.216),"Iron",.18,.003)
-    stove.shadow((0,.002,-.097),1.41,1.27)
+    for x in (-.6,0,.6):
+        for z in (-.622,-.097,.425):
+            stove.shadow((x,.002,z),.686,.615)
     for x in (-.61,0,.61):
         stove.shadow((x,.002,.468),.647,.272)
 
@@ -94,7 +97,7 @@ def flue(stove):
 
 
 def carrier(stove):
-    """把四块备用柴束在低矮的铁架里。整架与可拾取的柴分开命名。"""
+    """把六根备用柴码在低矮的铁架里。整架与可拾取的柴分开命名。"""
     rack = Part("HearthCarrier",(.648,.162,.267),parent=stove)
     rack.shadow((0,.002,0),.19,.337)
     # 两条扁铁在底部弯成 U 形，前后通透，劈柴的端面朝炉门一侧。
@@ -115,23 +118,12 @@ def carrier(stove):
     for (a,b),(c,d) in zip(strap,strap[1:]):
         rack.beam((a,b,0),(c,d,0),.006,.038,"Leather",edge=.0015)
 
-    for i,(x,y,roll,front) in enumerate(((-.052,.105,.04,.221),(.051,.107,-.06,.19),
-                                         (-.051,.186,-.084,.213),(.049,.185,.09,.235))):
-        # 从一个扇形断面挤出四分之一原木，两块劈面和带皮弧面分开铺纹理。
-        edge = [(0,0)]
-        for j in range(11):
-            angle = -.75*math.pi+j*math.pi/20+roll
-            r = .081+.002*sin(7*j+i)
-            edge.append((r*cos(angle),r*sin(angle)))
-        ends = [[(x+u,y+v,z) for u,v in edge] for z in (-.209,front)]
-        for j,points in enumerate(ends):
-            rack.batch("EndGrain").add(points,[tuple(range(12))[::2*j-1]],1,
-                                      [(.5+u*2,.5+v*2) for u,v in edge])
-        for j in range(12):
-            k = (j+1)%12
-            mat = "Pine" if j in (0,11) else "Bark"
-            rack.batch(mat).add([ends[0][j],ends[0][k],ends[1][k],ends[1][j]],[(0,1,2,3)],
-                                1,[(0,j*.03),(0,(j+1)*.03),(.45,(j+1)*.03),(.45,j*.03)])
+    # 每层卡在下层的两根木柴之间，端面稍稍错开。
+    for row in range(3):
+        for i in range(3-row):
+            x = (i-1+.5*row)*.075
+            y = .063+.065*row
+            billets(rack,(x,y,-.209),(x,y,rng.uniform(.177,.233)),.038,rng.uniform(.73,1))
     rack.finish()
 
 
@@ -187,7 +179,7 @@ def stove():
             ((-.239,.69,-.19),(.297,.63,.214),.11),
             ((-.321,.676,.212),(.211,.874,.008),.108))):
         log = Part(f"FireLog{i+1}",parent=stove)
-        billets(log,a,b,r,.047,split=True)
+        billets(log,a,b,r,.027,split=True)
         for k in range(14):
             start = Vector(a).lerp(Vector(b),rng.random())
             end = start+Vector((rng.uniform(.013,.057),rng.uniform(-.013,.013),.007))
@@ -258,6 +250,7 @@ def back_wall():
     tools = Part("SupplyBench")
     for x in (.862,1.73):
         for z in (2.29,2.776):
+            tools.shadow((x,.002,z),.15,.15)
             tools.box((x,.419,z),(.071,.838,.071),tint=WALNUT)
     tools.box((1.305,.818,2.54),(1.07,.065,.698),tint=OAK)
     tools.box((1.305,.31,2.54),(.932,.057,.557),tint=WALNUT)
@@ -308,6 +301,7 @@ def back_wall():
     door.rod((-.465,1.079,2.743),(-.286,1.079,2.743),.017,"Brass")
     for x in (-3.07,-1.15):
         for z in (2.34,2.76):
+            door.shadow((x,.002,z),.171,.171)
             door.box((x,.213,z),(.083,.426,.091),tint=WALNUT)
     door.box((-2.137,.446,2.557),(2.396,.077,.539),tint=OAK)
     door.box((-2.066,1.621,2.837),(1.257,.174,.069),tint=WALNUT)

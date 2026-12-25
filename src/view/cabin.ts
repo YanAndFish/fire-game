@@ -7,16 +7,19 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
-  Vector3,
+  MeshLambertMaterial,
   MeshStandardMaterial,
+  PCFShadowMap,
   PMREMGenerator,
   Texture,
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
   Scene,
+  SpotLight,
   SRGBColorSpace,
   TextureLoader,
+  Vector3,
   WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -60,7 +63,7 @@ function addLighting(scene: Scene, renderer: WebGLRenderer) {
   const room = new RoomEnvironment()
   const environment = new PMREMGenerator(renderer)
   scene.environment = environment.fromScene(room, 0.04).texture
-  scene.environmentIntensity = 0.054
+  scene.environmentIntensity = 0.046
   room.dispose()
   environment.dispose()
 
@@ -71,30 +74,87 @@ function addLighting(scene: Scene, renderer: WebGLRenderer) {
     scene.add(light)
     return light
   }
-  point('moon', 7.8, 8)
-  point('desk', 0.93, 3.4)
-  point('wall', 1.16, 4.4)
-  point('entry', 0.78, 4.4)
-  return { fire: point('fire', 0, 7), coals: point('coals', 0, 2.8) }
+  point('moon', 10, 8)
+  const desk = point('desk', 1.8, 4.9)
+  // 黄铜灯罩把主要光束收在手磨附近，桌角只接到散射光。
+  const beam = new SpotLight(desk.color, 4.8, 1.95, 0.98, 0.8)
+  beam.position.copy(desk.position)
+  beam.target.position.fromArray(plan.anchors.Grinder)
+  scene.add(beam, beam.target)
+  point('wall', 2.75, 6)
+  point('entry', 1.8, 4.4)
+
+  const fire = point('fire', 0, 7)
+  // 只让固定家具投影。炉火亮度可以逐帧变化，遮挡关系只需计算一次。
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
+  fire.castShadow = true
+  const shadow = fire.shadow
+  shadow.autoUpdate = false
+  shadow.needsUpdate = true
+  shadow.camera.near = 0.05
+  shadow.camera.updateProjectionMatrix()
+  shadow.normalBias = 0.008
+  shadow.bias = -0.0008
+  shadow.radius = 6
+  shadow.intensity = 0.64
+  return { fire, coals: point('coals', 0, 2.8) }
 }
 
 /** 窗外远景使用顶点色，水面下的冰山镜像与真实峰面共用网格。 */
 function setSurfaces(model: Group) {
   const embers = new MeshStandardMaterial({
-    color: '#34211e',
+    color: '#140f12',
+    metalness: 0.94,
     roughness: 0.96,
-    emissive: '#f22503',
+    toneMapped: false,
+    emissive: '#fa4707',
     emissiveIntensity: 0,
   })
+  let contact: MeshBasicMaterial | undefined
   const snow = new MeshBasicMaterial({ vertexColors: true })
   const ice = new MeshBasicMaterial({ vertexColors: true })
   const moon = new Vector3(-0.65, 1, 0.56).normalize()
   const normal = new Vector3()
   const tinted = new Set<number>()
+  const fixed = new Set([
+    'Stove', 'Chair', 'HearthCarrier', 'SideStump', 'Block', 'SupplyBench', 'CoffeeCounter', 'WoodRack', 'Entrance',
+  ])
   model.traverse((node) => {
     if (!(node instanceof Mesh)) return
     const surface = node.material as MeshStandardMaterial
+    const parent = node.parent!.name
+    node.castShadow = fixed.has(parent) && !surface.transparent
+    node.receiveShadow = node.castShadow || parent === 'Cabin' || parent === 'Carpet'
+    if (parent.startsWith('FireLog') && surface.name !== 'Ember') {
+      // 焦木只保留漫反射，火光落到劈面上时也能看见木纹。
+      node.material = new MeshLambertMaterial({ map: surface.map, vertexColors: true, color: '#c79e8b' })
+      return
+    }
     switch (surface.name) {
+      case 'Pine':
+        surface.roughness = 0.83
+        surface.normalScale.set(1.38, -1.38)
+        surface.color.set('#bfd6ec')
+        surface.map!.anisotropy = 8
+        surface.normalMap!.anisotropy = 4
+        surface.roughnessMap!.anisotropy = 4
+        break
+      case 'Wool':
+        surface.color.setScalar(1.42)
+        break
+      case 'EndGrain':
+        surface.map!.anisotropy = 4
+        surface.roughness = 0.57
+        break
+      case 'Iron':
+        surface.color.set('#393841')
+        surface.metalness = 0.49
+        break
+      case 'Cloud':
+        surface.emissive.set('#ffb054')
+        surface.emissiveIntensity = 10
+        break
       case 'Fir':
       case 'Ice': {
         // 远处雪景只受月光影响。按网格计算一次明暗，树的实例共用顶点色。
@@ -133,7 +193,9 @@ function setSurfaces(model: Group) {
         surface.depthWrite = false
         break
       case 'Contact':
-        surface.depthWrite = false
+        // 阴影贴片只压暗接触处，不能反射火光。
+        contact ??= new MeshBasicMaterial({ map: surface.map, transparent: true, depthWrite: false })
+        node.material = contact
         break
       case 'Ember':
         node.material = embers
@@ -161,7 +223,7 @@ function makeFlames(model: Group, texture: Texture) {
   model.add(group)
   return [-0.055, -0.184].map((depth) => {
     const material = new MeshBasicMaterial({
-      color: new Color(2.8, 1.51, 0.76), map: texture, toneMapped: false, transparent: true, depthWrite: false,
+      color: new Color(2.9, 1.22, 0.98), map: texture, toneMapped: false, transparent: true, depthWrite: false,
     })
     const plane = new Mesh(new PlaneGeometry(0.731, 0.654), material)
     plane.position.set(0, 0.306, depth)
@@ -174,7 +236,7 @@ function makeFlames(model: Group, texture: Texture) {
 export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView> {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = AgXToneMapping
-  renderer.toneMappingExposure = 1.02
+  renderer.toneMappingExposure = 1.09
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   const scene = new Scene()
   scene.background = new Color('#08132e')
@@ -226,14 +288,16 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
     update(delta) {
       if (!reducedMotion.matches) elapsed += delta
       const strength = fireFrame(fireStrength, elapsed)
-      fire.intensity = strength.light * 5.3
-      coals.intensity = strength.light * 0.25
-      embers.emissiveIntensity = strength.ember * 3.4
+      fire.intensity = strength.light * 3.95
+      coals.intensity = strength.light * 0.064
+      embers.emissiveIntensity = strength.ember * 0.94
       flames.forEach((layer, i) => {
         const wave = elapsed * (9 + 0.94 * i) + i * 1.26
         layer.visible = fireStrength > 0
         layer.rotation.z = 0.062 * Math.sin(wave)
-        layer.scale.y = 0.981 + 0.076 * Math.sin(wave * 1.33)
+        // 只拉伸炉床上方的火苗，让焰根始终贴住余烬。
+        layer.scale.y = (0.43 + 0.57 * fireStrength) * (0.98 + 0.084 * Math.sin(wave * 1.33))
+        layer.position.y = 0.327 * layer.scale.y - 0.021
         layer.material.opacity = strength.flame * (1 - i * 0.18)
       })
       sash.rotation.y = reducedMotion.matches ? windowAngle : MathUtils.damp(sash.rotation.y, windowAngle, 9, delta)

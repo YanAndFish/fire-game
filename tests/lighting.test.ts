@@ -73,6 +73,13 @@ test('入口和两处站立镜头与家具之间至少相隔 23 厘米', () => {
   }
 })
 
+test('拾柴点只落在劈好的柴堆内', () => {
+  const point = plan.anchors.Logs
+  const hits = plan.colliders.filter(({ min, max }) =>
+    point.every((value, i) => value >= min[i] && value <= max[i]))
+  assert.deepEqual(hits.map(({ name }) => name), ['SplitPile'])
+})
+
 test('开窗时，木框和铜把手一起绕左铰链转向室外', () => {
   const sash = node('WindowSash')
   const children = sash.children.map((index: number) => model.nodes[index].name)

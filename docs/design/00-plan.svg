@@ -36,7 +36,7 @@
 <text x="119" y="1225" font-size="17" font-weight="400" fill="#886247" text-anchor="start">地面中心为原点。图右为 +X，入口为 +Z。</text>
 <text x="1169" y="1225" font-size="17" font-weight="400" fill="#886247" text-anchor="end">按米标注    /    家具俯视示意</text>
 <rect x="134" y="381.0" width="135.0" height="504.0" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
-<rect x="852.5" y="286.5" width="301.5" height="235.5" rx="4" fill="#bab3a6" stroke="#886247" stroke-width="2"/>
+<rect x="852.5" y="286.5" width="301.5" height="235.5" rx="4" fill="#767471" stroke="#886247" stroke-width="2"/>
 <rect x="923.0" y="997.5" width="231.0" height="112.5" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
 <rect x="759.5" y="1005.0" width="160.5" height="105.0" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
 <rect x="134" y="1012.5" width="379.5" height="97.5" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
@@ -87,6 +87,12 @@
 </g>
 <rect x="1132" y="641" width="14" height="41" rx="0" fill="#fff4d5" stroke="#886247" stroke-width="2"/>
 <text x="1096" y="664" font-size="18" font-weight="400" fill="#2b3131" text-anchor="end">温度计</text>
+<rect x="1091" y="388" width="54" height="89" rx="16" fill="#4b4340" stroke="#2b3131" stroke-width="3"/>
+<rect x="1097" y="397" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<rect x="1097" y="415" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<rect x="1097" y="433" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<rect x="1097" y="451" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<path d="M1120 390 q-10 39 0 84" fill="none" stroke="#805139" stroke-width="6" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="983" cy="917" r="51" fill="#d7a465" stroke="#886247" stroke-width="2"/>
 <circle cx="983" cy="917" r="42" fill="#d7a465" stroke="#886247" stroke-width="2"/>
 <circle cx="983" cy="917" r="31" fill="#d7a465" stroke="#886247" stroke-width="2"/>
@@ -157,7 +163,7 @@
 <circle cx="1268" cy="246" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
 <text x="1268" y="252" font-size="16" font-weight="700" fill="white" text-anchor="middle">01</text>
 <text x="1303" y="253" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">铸铁炉</text>
-<text x="1250" y="290" font-size="18" font-weight="400" fill="#886247" text-anchor="start">石台上方放壶，烟管靠后</text>
+<text x="1250" y="290" font-size="18" font-weight="400" fill="#886247" text-anchor="start">炉顶放壶，侧边设小柴架</text>
 <circle cx="1268" cy="343" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
 <text x="1268" y="349" font-size="16" font-weight="700" fill="white" text-anchor="middle">02</text>
 <text x="1303" y="350" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">备柴区</text>

@@ -12,7 +12,7 @@
     "FireSource": [2.196, 0.538, -1.322],
     "Sink": [-2.88, 1.1, 0.77],
     "Chop": [2.26, 0.83, 1.61],
-    "Logs": [1.93, 0.32, 1.37],
+    "Logs": [1.835, 0.27, 1.369],
     "Tinder": [1.39, 0.93, 2.42],
     "Matches": [0.99, 0.925, 2.3],
     "Beans": [-2.85, 1.09, -1.5],
@@ -42,10 +42,10 @@
   ],
   "lights": {
     "moon": {"position":[-0.17, 2.18, -3.51], "color":"#80acff", "power":180},
-    "desk": {"position":[-2.96, 1.536, -1.24], "color":"#ffd29e", "power":18},
-    "wall": {"position":[2.96, 1.85, 0.745], "color":"#ffbf7f", "power":22},
-    "entry": {"position":[-1.27, 1.96, 2.51], "color":"#ffb87d", "power":16},
-    "fire": {"position":[1.922, 0.797, -0.91], "color":"#ff7729", "power":71},
+    "desk": {"position":[-2.96, 1.536, -1.24], "color":"#ffb05f", "power":18},
+    "wall": {"position":[2.96, 1.85, 0.745], "color":"#ffa55a", "power":22},
+    "entry": {"position":[-1.27, 1.96, 2.51], "color":"#ffb16a", "power":16},
+    "fire": {"position":[1.997, 0.738, -1.012], "color":"#ff902e", "power":71},
     "coals": {"position":[2.159, 0.686, -1.295], "color":"#ff6516", "power":11}
   }
 }
