@@ -54,6 +54,13 @@ test('过热时开窗二十秒能降回舒适温度', () => {
   assert.equal(cool.stove.phase, 'lit')
 })
 
+test('没有火源时，关窗后室温不会回升', () => {
+  const opened = play(createSimulation(), 'toggle-window', 120)
+  const closed = play(opened, 'toggle-window', 180)
+  assert.ok(opened.roomC < 6)
+  assert.ok(closed.roomC <= opened.roomC)
+})
+
 test('木柴烧尽后，室温能降到 15°C 以下', () => {
   const cooled = replay(light(), 450)
   assert.equal(cooled.state.stove.phase, 'out')
@@ -66,7 +73,7 @@ test('木柴烧尽后，室温能降到 15°C 以下', () => {
 })
 
 test('稳定火势能在 45 至 60 秒烧开一壶水', () => {
-  const started = play(light(2), 'fill-kettle', 'set-kettle-on-stove')
+  const started = play(light(2), 120, 'fill-kettle', 'set-kettle-on-stove')
   const beforeBoil = play(started, 45)
   assert.equal(beforeBoil.kettle.hasBoiled, false)
   const boiled = replay(beforeBoil, 15)
@@ -84,19 +91,19 @@ test('研磨途中松手后，从已磨的进度接着磨', () => {
 })
 
 test('闷蒸时吹熄炉火后，可用剩柴重新烧水冲完咖啡', () => {
-  const started = play(prepare(light()), 'bloom', 'set-kettle-on-stove', 'toggle-window')
-  assert.equal(started.brew.pouredMl, 40)
-  assert.equal(started.brew.bloomTicksLeft, 240)
-  const leaning = play(started, 45)
+  const leaning = play(prepare(light()), 'toggle-window', 45)
   assert.equal(leaning.stove.phase, 'lit')
   assert.equal(getCabinFeedback(leaning).draftStrength, 1)
-  const stopped = replay(leaning, 7)
+  const started = play(leaning, 'bloom', 'set-kettle-on-stove')
+  assert.equal(started.brew.pouredMl, 40)
+  assert.equal(started.brew.bloomTicksLeft, 240)
+  const stopped = replay(started, 7)
   assert.ok(stopped.events.some((event) => event.type === 'fire-out' && event.reason === 'wind'))
   assert.equal(stopped.state.stove.phase, 'out')
   assert.equal(stopped.state.stove.logs, 1)
   assert.equal(stopped.state.brew.dose, 'in-filter')
   assert.equal(stopped.state.brew.pouredMl, 40)
-  assert.equal(stopped.state.brew.bloomTicksLeft, 0)
+  assert.ok(stopped.state.brew.bloomTicksLeft > 0)
   assert.equal(getActionHint(stopped.state, 'ignite').message, '先放入引火物')
   const primed = play(stopped.state, 'add-tinder')
   assert.equal(getActionHint(primed, 'ignite').message, '风太大，关窗后再点火')

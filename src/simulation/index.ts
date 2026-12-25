@@ -1,6 +1,7 @@
 import { interact, tickHold } from './actions.ts'
 import {
   BLOWOUT_TICKS,
+  BREW_ML,
   LOG_BURN_TICKS,
   STEP_SECONDS,
   type SimulationCommand,
@@ -35,12 +36,15 @@ export function dispatchAction(state: SimulationState, command: SimulationComman
   }
 }
 
-/** 按通风和火势更新室温。打开的窗户在旺火中也能带走热量。 */
+const CLOSED_ROOM_TARGETS = [11, 21, 24, 35] as const
+
+/** 按通风和火势更新室温。关窗后需要有火才能回温。 */
 function nextRoomTemperature(state: SimulationState): number {
   const logs = state.stove.phase === 'lit' ? state.stove.logs : 0
-  const target = state.window.open ? 4 + logs * 4 : [11, 21, 24, 35][logs]
+  const target = state.window.open ? 4 + logs * 4 : CLOSED_ROOM_TARGETS[logs]
   const seconds = state.window.open ? 34 : logs > 0 ? 55 : 90
-  return state.roomC + (target - state.roomC) * STEP_SECONDS / seconds
+  const difference = target - state.roomC
+  return state.roomC + (logs > 0 ? difference : Math.min(0, difference)) * STEP_SECONDS / seconds
 }
 
 /** 模拟水壶加热或散热，离开炉顶后还能使用曾烧开的热水。 */
@@ -49,7 +53,7 @@ function nextKettle(state: SimulationState, roomC: number): SimulationState['ket
   if (kettle.waterMl === 0) return { ...kettle, waterC: roomC }
 
   if (kettle.location === 'stove' && stove.phase === 'lit') {
-    const rate = (1.76 + 0.12 * (stove.logs - 1)) * 250 / Math.max(100, kettle.waterMl)
+    const rate = (1.68 + 0.12 * (stove.logs - 1)) * BREW_ML / Math.max(100, kettle.waterMl)
     const waterC = Math.min(100, kettle.waterC + rate * STEP_SECONDS)
     return { ...kettle, waterC, hasBoiled: kettle.hasBoiled || waterC === 100 }
   }

@@ -53,5 +53,5 @@ export function light(logs: 1 | 2 | 3 = 1): SimulationState {
 /** 在启动炉火后，把热水和已布置的滤杯准备好。 */
 export function prepare(state: SimulationState): SimulationState {
   return play(state, 'take-beans', 'grind', 6, 'add-filter', 'add-grounds',
-    'fill-kettle', 'set-kettle-on-stove', 52, 'take-kettle-from-stove')
+    'fill-kettle', 'set-kettle-on-stove', 55, 'take-kettle-from-stove')
 }

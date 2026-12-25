@@ -58,6 +58,8 @@ type ActionRules = {
   )
 }
 
+const TAP_WATER_C = 12
+
 const ACTIONS: ActionRules = {
   chop: {
     label: '按住劈柴',
@@ -119,7 +121,7 @@ const ACTIONS: ActionRules = {
     },
     apply: (state) => ({
       ...state,
-      kettle: { location: 'hand', waterMl: BREW_ML, waterC: state.roomC, hasBoiled: false },
+      kettle: { location: 'hand', waterMl: BREW_ML, waterC: TAP_WATER_C, hasBoiled: false },
     }),
   },
   'set-kettle-on-stove': {
