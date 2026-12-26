@@ -1,9 +1,11 @@
 """具有独立视差的雪岸、针叶林、冰山和夜空。"""
 
 import math
+from random import Random
 import bpy
 from math import sin, cos, exp
 from mesh import Part, TAU, Vector, linear, rng
+from spruce import spruce
 
 WATER = -3.54
 ICE_CENTER = (7.8, WATER, -53)
@@ -119,61 +121,11 @@ def iceberg():
     ice.finish()
 
 
-def spruce(name, detail):
-    """每根下垂的枝条都有独立的积雪厚度，树顶和树冠保留透光间隙。"""
-    tree = Part(name)
-    tree.rod((0,0,0),(0,.996,0),.019,"Fir","443a33",n=8,tip=.002)
-    rows = 13 if detail else 10
-    for j in range(rows):
-        h = .155 + .846*(j+.37)/rows
-        width = .202*(1-h)**.765 + .017
-        count = (9 if detail else 7) - int(h*2)
-        for i in range(count):
-            angle = i*TAU/count + 3*j + rng.uniform(-.226,.226)
-            length = width*rng.uniform(.69,1.22)
-            drift = rng.uniform(-.036,.036)
-            dx, dz = cos(angle),sin(angle)
-            start = h+rng.uniform(-.026,.026)
-            drop = rng.uniform(.27,.71)*length
-            steps, slices = (8,8) if detail else (5,6)
-            verts, faces, colors = [], [], []
-            for k in range(steps+1):
-                t = k/steps
-                sag = .018*sin(t*math.pi) - drop*t**1.5
-                swell = (.014+.013*(1-h)) * (.62 + .44*sin(t*2.78)) * (1-t**3.4)
-                for l in range(slices):
-                    a = TAU*l/slices
-                    lateral = swell*cos(a)*rng.uniform(.83,1.21) + drift*t
-                    blanket = sin(a)
-                    needles = rng.uniform(.003,.034) if blanket < -.12 else 0
-                    y = sag + blanket*swell*.76 + rng.uniform(-.007,.006)-needles
-                    verts.append((dx*t*length-dz*lateral,start+y,dz*t*length+dx*lateral))
-                    shade = .68 + .31*t
-                    col = ("d2edff" if blanket>.43 else "8fb9e8") if blanket>=-.01 else "173045"
-                    colors.append(tuple(v*shade*rng.uniform(.79,1) for v in linear(col)))
-                    if k:
-                        p, q = (k-1)*slices+l,(k-1)*slices+(l+1)%slices
-                        faces.append((p,p+slices,q+slices,q))
-            tree.batch("Fir").add(verts,faces,colors)
-            if detail:
-                for sprig in range(6):
-                    t = .25 + sprig * .117
-                    side = (-1)**sprig
-                    center = Vector((dx*t*length,start+.018*sin(t*math.pi)-drop*t**1.5,dz*t*length))
-                    out = Vector((dx-dz*side,-.774, dz+dx*side))*rng.uniform(.018,.037)
-                    tree.tube([center,center+out,center+out*1.18-Vector((0,.024,0))],
-                              [.008,.013,.001],"Fir","162c41",n=4)
-                    if sprig % 3:
-                        tree.tube([center+Vector((0,.013,0)),center+out+Vector((0,.012,0)),center+out*1.2],
-                                  [.011,.014,.004],"Fir","bcd8f4",n=5)
-    tree.finish()
-    return tree.obj.children[0]
-
-
 def woods():
     """近处保留完整枝条，远处松林复用较轻的树冠网格。"""
-    near = spruce("NearSpruce",True)
-    far = spruce("FarSpruce",False)
+    rng = Random(493)
+    near = spruce("NearSpruce",True,791)
+    far = spruce("FarSpruce",False,557)
     bank = Part("SnowBank")
     def elevation(x,z):
         return -.64 + (z+3)*.34 + .23*sin(x*1.92+z*.85) + .19*cos(z*1.72+x*.52)
@@ -190,7 +142,7 @@ def woods():
     bank.batch("Fir").add(verts,faces,colors)
     bank.finish()
     trees = [(-2.16,-6.43,5.72),(3.49,-6.71,4.53),(-4.57,-7.24,5.07),(5.62,-7,6.52)]
-    for i in range(56):
+    for i in range(36):
         x, z = rng.uniform(-15,15),rng.uniform(-12.4,-7.65)
         height = rng.uniform(2.3,6.01) if abs(x)>3.86 else rng.uniform(1.74,2.72)
         trees.append((x,z,height))
