@@ -1,0 +1,207 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1260" viewBox="0 0 1600 1260" role="img">
+<title>极夜木屋平面图</title>
+<desc>上方为临海全景窗，东侧壁炉与备柴区，西侧手冲台。座椅右侧是树墩边几。</desc>
+<defs>
+<pattern id="planks" width="32" height="300" patternUnits="userSpaceOnUse"><path d="M0 0 V300 M0 34 H32" stroke="#ceb394" stroke-width="1" fill="none"/></pattern>
+<pattern id="wool" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 12 12 0 23 12 12 23Z M9 12h6" stroke="#b88b6e" stroke-width="1" fill="none"/></pattern>
+</defs>
+<g font-family="PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif">
+<rect x="0" y="0" width="1600" height="1260" rx="0" fill="#f8f4eb" stroke="none" stroke-width="1"/>
+<text x="68" y="76" font-size="48" font-weight="700" fill="#2b3131" text-anchor="start">极夜木屋</text>
+<text x="315" y="74" font-size="24" font-weight="400" fill="#886247" text-anchor="start">空间布局与道具定位</text>
+<text x="1530" y="70" font-size="19" font-weight="600" fill="#235571" text-anchor="end">00     /     POLAR NIGHT     +     CABIN PLAN</text>
+<path d="M68 109 H1530" fill="none" stroke="#2b3131" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="225" width="1050" height="900" rx="0" fill="#efddc5" stroke="none" stroke-width="1"/>
+<rect x="119" y="225" width="1050" height="900" rx="0" fill="url(#planks)" stroke="none" stroke-width="1"/>
+<path d="M119 225 V1125 H1169 V225 Z" fill="none" stroke="#4f3e32" stroke-width="27" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M119 225 V1125 H1169 V225 Z" fill="none" stroke="#926343" stroke-width="17" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="218.75" y="212" width="850.5" height="26" rx="0" fill="#cee3ea" stroke="#235571" stroke-width="2"/>
+<rect x="210.75" y="208" width="16" height="34" rx="0" fill="#886247" stroke="#2b3131" stroke-width="1.5"/>
+<rect x="412.5" y="208" width="16" height="34" rx="0" fill="#886247" stroke="#2b3131" stroke-width="1.5"/>
+<rect x="859.5" y="208" width="16" height="34" rx="0" fill="#886247" stroke="#2b3131" stroke-width="1.5"/>
+<rect x="1061.25" y="208" width="16" height="34" rx="0" fill="#886247" stroke="#2b3131" stroke-width="1.5"/>
+<path d="M232 220 H412 M232 229 H412" fill="none" stroke="#235571" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="232" cy="225" r="6" fill="#dfac62" stroke="#2b3131" stroke-width="2"/>
+<text x="644" y="179" font-size="23" font-weight="600" fill="#235571" text-anchor="middle">临海面     /     雪松、峡湾与冰山</text>
+<text x="644" y="280" font-size="18" font-weight="400" fill="#235571" text-anchor="middle">全景窗    5.67 m</text>
+<path d="M370 191 L402 225" fill="none" stroke="#235571" stroke-width="1.6" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="360" y="185" font-size="18" font-weight="400" fill="#235571" text-anchor="end">左铰外开 65°</text>
+<path d="M77 225 V1125 M59 225 H98 M59 1125 H98 M119 1162 V1193 M1169 1162 V1193 M119 1178 H1169" fill="none" stroke="#886247" stroke-width="1.5" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="51" y="610" width="48" height="130" rx="0" fill="#f8f4eb" stroke="none" stroke-width="1"/>
+<g transform="translate(84 675) rotate(-90)">
+<text x="0" y="0" font-size="21" font-weight="400" fill="#2b3131" text-anchor="middle">6.00 m</text>
+</g>
+<rect x="576" y="1158" width="136" height="42" rx="0" fill="#f8f4eb" stroke="none" stroke-width="1"/>
+<text x="644" y="1186" font-size="21" font-weight="400" fill="#2b3131" text-anchor="middle">7.00 m</text>
+<text x="119" y="1225" font-size="17" font-weight="400" fill="#886247" text-anchor="start">地面中心为原点。图右为 +X，入口为 +Z。</text>
+<text x="1169" y="1225" font-size="17" font-weight="400" fill="#886247" text-anchor="end">按米标注    /    家具俯视示意</text>
+<rect x="134" y="381.0" width="135.0" height="504.0" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
+<rect x="852.5" y="286.5" width="301.5" height="235.5" rx="4" fill="#767471" stroke="#886247" stroke-width="2"/>
+<rect x="923.0" y="997.5" width="231.0" height="112.5" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
+<rect x="759.5" y="1005.0" width="160.5" height="105.0" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
+<rect x="134" y="1012.5" width="379.5" height="97.5" rx="4" fill="#d5aa79" stroke="#886247" stroke-width="2"/>
+<rect x="502" y="409" width="284" height="537" rx="0" fill="#e3c4a6" stroke="#886247" stroke-width="2"/>
+<rect x="505" y="414" width="278" height="526" rx="0" fill="url(#wool)" stroke="none" stroke-width="1"/>
+<path d="M503 423 h282" fill="none" stroke="#ab6044" stroke-width="4" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M503 431 h282" fill="none" stroke="#ab6044" stroke-width="4" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M503 919 h282" fill="none" stroke="#ab6044" stroke-width="4" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M503 927 h282" fill="none" stroke="#ab6044" stroke-width="4" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M585 705 L432 245 L858 245 Z" fill="#6699ad28" stroke="none" stroke-width="0" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M585 705 L623 238" fill="none" stroke="#235571" stroke-width="2" stroke-dasharray="7 8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="618" y="352" font-size="17" font-weight="400" fill="#235571" text-anchor="start">看海方向</text>
+<g transform="translate(587 695) rotate(7.7)">
+<rect x="-65" y="-69" width="130" height="150" rx="6" fill="#83583b" stroke="#2b3131" stroke-width="2"/>
+<rect x="-52" y="-63" width="104" height="106" rx="15" fill="#fff0d1" stroke="#886247" stroke-width="2"/>
+<rect x="-54" y="36" width="108" height="38" rx="11" fill="#efe0c8" stroke="#886247" stroke-width="2"/>
+<rect x="-41" y="19" width="82" height="30" rx="6" fill="#6c7984" stroke="#2b3131" stroke-width="1"/>
+<rect x="-69" y="-70" width="16" height="129" rx="5" fill="#bc8050" stroke="#886247" stroke-width="2"/>
+<rect x="53" y="-70" width="16" height="129" rx="5" fill="#bc8050" stroke="#886247" stroke-width="2"/>
+</g>
+<circle cx="713" cy="640" r="37" fill="#d9a76f" stroke="#886247" stroke-width="1.6"/>
+<circle cx="713" cy="640" r="30" fill="#d9a76f" stroke="#886247" stroke-width="1.6"/>
+<circle cx="713" cy="640" r="23" fill="#d9a76f" stroke="#886247" stroke-width="1.6"/>
+<circle cx="713" cy="640" r="13" fill="#d9a76f" stroke="#886247" stroke-width="1.6"/>
+<circle cx="713" cy="640" r="7" fill="#d9a76f" stroke="#886247" stroke-width="1.6"/>
+<circle cx="216.5" cy="450.0" r="14" fill="#6c4534" stroke="#886247" stroke-width="2"/>
+<text x="293" y="456.0" font-size="18" font-weight="400" fill="#2b3131" text-anchor="start">豆罐</text>
+<circle cx="231.5" cy="507.0" r="14" fill="#af7343" stroke="#886247" stroke-width="2"/>
+<path d="M231.5 507.0 l-30 -17" fill="none" stroke="#2b3131" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="201.5" cy="490.0" r="6" fill="#886247" stroke="#2b3131" stroke-width="2"/>
+<text x="293" y="513.0" font-size="18" font-weight="400" fill="#2b3131" text-anchor="start">手磨</text>
+<circle cx="232.99999999999994" cy="579.0" r="14" fill="#fff9eb" stroke="#886247" stroke-width="2"/>
+<circle cx="232.99999999999994" cy="579.0" r="7" fill="#9c704e" stroke="#886247" stroke-width="2"/>
+<text x="293" y="585.0" font-size="18" font-weight="400" fill="#2b3131" text-anchor="start">滤杯与陶杯</text>
+<circle cx="215.0" cy="659.25" r="19" fill="#dfac62" stroke="#886247" stroke-width="2"/>
+<path d="M215.0 643.25 l-10 -21" fill="none" stroke="#886247" stroke-width="5" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="293" y="665.25" font-size="18" font-weight="400" fill="#2b3131" text-anchor="start">壶垫</text>
+<rect x="159" y="745" width="75" height="87" rx="11" fill="#cdd2ca" stroke="#2b3131" stroke-width="2"/>
+<circle cx="194" cy="787" r="7" fill="#a3b7b9" stroke="#2b3131" stroke-width="2"/>
+<path d="M147 782 H181" fill="none" stroke="#886247" stroke-width="9" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="293" y="796.5" font-size="18" font-weight="400" fill="#2b3131" text-anchor="start">水槽</text>
+<g transform="translate(1000 427) rotate(21)">
+<rect x="-71" y="-59" width="142" height="118" rx="7" fill="#494442" stroke="#2b3131" stroke-width="4"/>
+<rect x="-64" y="-52" width="128" height="104" rx="4" fill="#323434" stroke="#71675d" stroke-width="2"/>
+<circle cx="0" cy="-24" r="22" fill="#151d20" stroke="#847569" stroke-width="3"/>
+<circle cx="0" cy="20" r="16" fill="#dfac62" stroke="#886247" stroke-width="2"/>
+<rect x="-54" y="58" width="108" height="9" rx="0" fill="#b25830" stroke="#2b3131" stroke-width="1.5"/>
+</g>
+<rect x="1132" y="641" width="14" height="41" rx="0" fill="#fff4d5" stroke="#886247" stroke-width="2"/>
+<text x="1096" y="664" font-size="18" font-weight="400" fill="#2b3131" text-anchor="end">温度计</text>
+<rect x="1091" y="388" width="54" height="89" rx="16" fill="#4b4340" stroke="#2b3131" stroke-width="3"/>
+<rect x="1097" y="397" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<rect x="1097" y="415" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<rect x="1097" y="433" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<rect x="1097" y="451" width="41" height="15" rx="5" fill="#be8348" stroke="#49382d" stroke-width="1.5"/>
+<path d="M1120 390 q-10 39 0 84" fill="none" stroke="#805139" stroke-width="6" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="983" cy="917" r="51" fill="#d7a465" stroke="#886247" stroke-width="2"/>
+<circle cx="983" cy="917" r="42" fill="#d7a465" stroke="#886247" stroke-width="2"/>
+<circle cx="983" cy="917" r="31" fill="#d7a465" stroke="#886247" stroke-width="2"/>
+<circle cx="983" cy="917" r="22" fill="#d7a465" stroke="#886247" stroke-width="2"/>
+<circle cx="983" cy="917" r="13" fill="#d7a465" stroke="#886247" stroke-width="2"/>
+<path d="M978 914 l57 -40" fill="none" stroke="#2b3131" stroke-width="12" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M978 914 l57 -40" fill="none" stroke="#dfac62" stroke-width="7" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M961 904 l17 -5 19 23 -30 13 Z" fill="#626265" stroke="#2b3131" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="890" y="857" width="49" height="11" rx="3" fill="#8f6041" stroke="#2b3131" stroke-width="1"/>
+<rect x="890" y="869" width="49" height="11" rx="3" fill="#8f6041" stroke="#2b3131" stroke-width="1"/>
+<rect x="890" y="881" width="49" height="11" rx="3" fill="#8f6041" stroke="#2b3131" stroke-width="1"/>
+<rect x="938" y="1014" width="24" height="79" rx="6" fill="#bf8654" stroke="#604635" stroke-width="2"/>
+<path d="M944 1026 v55" fill="none" stroke="#995d39" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="967" y="1014" width="24" height="79" rx="6" fill="#bf8654" stroke="#604635" stroke-width="2"/>
+<path d="M973 1026 v55" fill="none" stroke="#995d39" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="996" y="1014" width="24" height="79" rx="6" fill="#bf8654" stroke="#604635" stroke-width="2"/>
+<path d="M1002 1026 v55" fill="none" stroke="#995d39" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1025" y="1014" width="24" height="79" rx="6" fill="#bf8654" stroke="#604635" stroke-width="2"/>
+<path d="M1031 1026 v55" fill="none" stroke="#995d39" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1054" y="1014" width="24" height="79" rx="6" fill="#bf8654" stroke="#604635" stroke-width="2"/>
+<path d="M1060 1026 v55" fill="none" stroke="#995d39" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1083" y="1014" width="24" height="79" rx="6" fill="#bf8654" stroke="#604635" stroke-width="2"/>
+<path d="M1089 1026 v55" fill="none" stroke="#995d39" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1112" y="1014" width="24" height="79" rx="6" fill="#bf8654" stroke="#604635" stroke-width="2"/>
+<path d="M1118 1026 v55" fill="none" stroke="#995d39" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="773" y="1010" width="36" height="21" rx="0" fill="#a5442a" stroke="#886247" stroke-width="2"/>
+<rect x="832" y="1019" width="47" height="12" rx="4" fill="#fff1d5" stroke="#886247" stroke-width="1.6"/>
+<rect x="832" y="1031" width="47" height="12" rx="4" fill="#fff1d5" stroke="#886247" stroke-width="1.6"/>
+<rect x="832" y="1043" width="47" height="12" rx="4" fill="#fff1d5" stroke="#886247" stroke-width="1.6"/>
+<text x="318" y="1069" font-size="21" font-weight="400" fill="#2b3131" text-anchor="middle">入口长凳</text>
+<path d="M566 1125 H720" fill="none" stroke="#f8f4eb" stroke-width="29" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M567 1125 H719" fill="none" stroke="#886247" stroke-width="4" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="644" y="1101" font-size="20" font-weight="400" fill="#2b3131" text-anchor="middle">入口</text>
+<circle cx="931" cy="331" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="931" y="337" font-size="16" font-weight="700" fill="white" text-anchor="middle">01</text>
+<circle cx="1066" cy="939" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1066" y="945" font-size="16" font-weight="700" fill="white" text-anchor="middle">02</text>
+<circle cx="187" cy="429" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="187" y="435" font-size="16" font-weight="700" fill="white" text-anchor="middle">03</text>
+<circle cx="502" cy="593" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="502" y="599" font-size="16" font-weight="700" fill="white" text-anchor="middle">04</text>
+<circle cx="405" cy="269" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="405" y="275" font-size="16" font-weight="700" fill="white" text-anchor="middle">05</text>
+<circle cx="1114" cy="615" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1114" y="621" font-size="16" font-weight="700" fill="white" text-anchor="middle">06</text>
+<g transform="translate(644 1053.0) rotate(0.0)">
+<path d="M-12 -20 L0 -33 12 -20Z" fill="#235571" stroke="#235571" stroke-width="1" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<circle cx="644" cy="1053.0" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="644" y="1059.0" font-size="16" font-weight="700" fill="white" text-anchor="middle">A</text>
+<g transform="translate(717.5 729.0) rotate(39.0938588862295)">
+<path d="M-12 -20 L0 -33 12 -20Z" fill="#235571" stroke="#235571" stroke-width="1" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<circle cx="717.5" cy="729.0" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="717.5" y="735.0" font-size="16" font-weight="700" fill="white" text-anchor="middle">B</text>
+<g transform="translate(384.5 766.5) rotate(-49.635463426902646)">
+<path d="M-12 -20 L0 -33 12 -20Z" fill="#235571" stroke="#235571" stroke-width="1" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<circle cx="384.5" cy="766.5" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="384.5" y="772.5" font-size="16" font-weight="700" fill="white" text-anchor="middle">C</text>
+<g transform="translate(585.5 705.0) rotate(4.467159061389273)">
+<path d="M-12 -20 L0 -33 12 -20Z" fill="#235571" stroke="#235571" stroke-width="1" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<circle cx="585.5" cy="705.0" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="585.5" y="711.0" font-size="16" font-weight="700" fill="white" text-anchor="middle">D</text>
+<path d="M1210 157 V1195" fill="none" stroke="#c5bba8" stroke-width="1" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1250" y="187" font-size="27" font-weight="600" fill="#2b3131" text-anchor="start">道具与位置</text>
+<circle cx="1268" cy="246" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="252" font-size="16" font-weight="700" fill="white" text-anchor="middle">01</text>
+<text x="1303" y="253" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">铸铁炉</text>
+<text x="1250" y="290" font-size="18" font-weight="400" fill="#886247" text-anchor="start">炉顶放壶，侧边设小柴架</text>
+<circle cx="1268" cy="343" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="349" font-size="16" font-weight="700" fill="white" text-anchor="middle">02</text>
+<text x="1303" y="350" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">备柴区</text>
+<text x="1250" y="387" font-size="18" font-weight="400" fill="#886247" text-anchor="start">劈柴墩、木架与点火用品</text>
+<circle cx="1268" cy="440" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="446" font-size="16" font-weight="700" fill="white" text-anchor="middle">03</text>
+<text x="1303" y="447" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">手冲台</text>
+<text x="1250" y="484" font-size="18" font-weight="400" fill="#886247" text-anchor="start">取豆至接水沿台面排列</text>
+<circle cx="1268" cy="537" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="543" font-size="16" font-weight="700" fill="white" text-anchor="middle">04</text>
+<text x="1303" y="544" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">休息区</text>
+<text x="1250" y="581" font-size="18" font-weight="400" fill="#886247" text-anchor="start">羊毛椅右前方放树墩边几</text>
+<circle cx="1268" cy="634" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="640" font-size="16" font-weight="700" fill="white" text-anchor="middle">05</text>
+<text x="1303" y="641" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">通风窗</text>
+<text x="1250" y="678" font-size="18" font-weight="400" fill="#886247" text-anchor="start">左侧四格窗向海面打开</text>
+<circle cx="1268" cy="731" r="17" fill="#a5442a" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="737" font-size="16" font-weight="700" fill="white" text-anchor="middle">06</text>
+<text x="1303" y="738" font-size="21" font-weight="600" fill="#2b3131" text-anchor="start">温度计</text>
+<text x="1250" y="775" font-size="18" font-weight="400" fill="#886247" text-anchor="start">东墙木托，红柱显示温度</text>
+<path d="M1250 804 H1530" fill="none" stroke="#c5bba8" stroke-width="1" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1250" y="859" font-size="27" font-weight="600" fill="#2b3131" text-anchor="start">复核镜头</text>
+<circle cx="1268" cy="920" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="926" font-size="16" font-weight="700" fill="white" text-anchor="middle">A</text>
+<text x="1303" y="926" font-size="19" font-weight="400" fill="#2b3131" text-anchor="start">入口</text>
+<text x="1530" y="926" font-size="18" font-weight="400" fill="#235571" text-anchor="end">眼高 1.53 m</text>
+<circle cx="1268" cy="983" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="989" font-size="16" font-weight="700" fill="white" text-anchor="middle">B</text>
+<text x="1303" y="989" font-size="19" font-weight="400" fill="#2b3131" text-anchor="start">炉边</text>
+<text x="1530" y="989" font-size="18" font-weight="400" fill="#235571" text-anchor="end">眼高 1.40 m</text>
+<circle cx="1268" cy="1046" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="1052" font-size="16" font-weight="700" fill="white" text-anchor="middle">C</text>
+<text x="1303" y="1052" font-size="19" font-weight="400" fill="#2b3131" text-anchor="start">手冲台</text>
+<text x="1530" y="1052" font-size="18" font-weight="400" fill="#235571" text-anchor="end">眼高 1.48 m</text>
+<circle cx="1268" cy="1109" r="17" fill="#235571" stroke="#fff6e4" stroke-width="2"/>
+<text x="1268" y="1115" font-size="16" font-weight="700" fill="white" text-anchor="middle">D</text>
+<text x="1303" y="1115" font-size="19" font-weight="400" fill="#2b3131" text-anchor="start">座位</text>
+<text x="1530" y="1115" font-size="18" font-weight="400" fill="#235571" text-anchor="end">眼高 1.03 m</text>
+<path d="M1250 1172 h150 M1250 1165 v14 M1400 1165 v14 M1325 1168 v8" fill="none" stroke="#2b3131" stroke-width="2" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1418" y="1178" font-size="19" font-weight="400" fill="#2b3131" text-anchor="start">1 m</text>
+</g></svg>

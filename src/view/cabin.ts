@@ -7,137 +7,341 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshStandardMaterial,
+  PCFShadowMap,
+  PMREMGenerator,
+  Texture,
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
   Scene,
+  ShaderMaterial,
+  SpotLight,
   SRGBColorSpace,
   TextureLoader,
+  Uniform,
+  Vector3,
   WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { fireFrame } from './fire-frame.ts'
-import sample from './sample.json'
+import plan from './cabin.json'
 
-/** 炉边镜头使用一扇可开窗和一台可调火势的壁炉。 */
-interface CabinView {
+/** 与 Blender 参考图同名的固定镜头。 */
+export type CameraName = keyof typeof plan.cameras
+
+/** 场景和动画由同一个游戏循环驱动。 */
+export interface CabinView {
+  /** 包含室内、室外和灯光。 */
+  scene: Scene
+  /** 可按玩家位置和朝向修改的第一人称相机。 */
+  camera: PerspectiveCamera
+  /** 用于设置帧回调和分辨率的 WebGL 渲染器。 */
+  renderer: WebGLRenderer
+  /** 按节点名称访问的木屋模型。 */
+  model: Group
+  /** 将相机放到指定的参考位置。 */
+  frame(name: CameraName): void
   /** 设置 0 到 1 的火势。 */
   setFire(strength: number): void
-  /** 将窄窗扇向屋内打开或合上。 */
+  /** 设置窗扇的目标开合状态。 */
   setWindow(open: boolean): void
+  /** 按游戏经过的秒数推进炉火和窗扇动画。 */
+  update(delta: number): void
+  /** 用当前相机绘制一帧。 */
+  render(): void
 }
 
-/** 加载炉边模型和贴图，返回可以调光并开关窗户的视图。 */
+/** 装好室内固定灯和炉火光源，返回两盏随火势变化的点光。 */
+function addLighting(scene: Scene, renderer: WebGLRenderer) {
+  scene.add(new HemisphereLight('#9fbcf2', '#705852', 0.24))
+  const winter = new DirectionalLight('#8ebdff', 0.14)
+  winter.position.set(-5.9, 10, 10)
+  scene.add(winter)
+
+  // 粗糙的铁面和黄铜壶需要有大片高光才能看出弧度。
+  const room = new RoomEnvironment()
+  const environment = new PMREMGenerator(renderer)
+  scene.environment = environment.fromScene(room, 0.04).texture
+  scene.environmentIntensity = 0.046
+  room.dispose()
+  environment.dispose()
+
+  function point(name: keyof typeof plan.lights, strength: number, distance: number) {
+    const source = plan.lights[name]
+    const light = new PointLight(source.color, strength, distance)
+    light.position.fromArray(source.position)
+    scene.add(light)
+    return light
+  }
+  point('moon', 10, 8)
+  const desk = point('desk', 1.8, 4.9)
+  // 黄铜灯罩把主要光束收在手磨附近，桌角只接到散射光。
+  const beam = new SpotLight(desk.color, 4.8, 1.95, 0.98, 0.8)
+  beam.position.copy(desk.position)
+  beam.target.position.fromArray(plan.anchors.Grinder)
+  scene.add(beam, beam.target)
+  point('wall', 2.75, 6)
+  point('entry', 1.8, 4.4)
+
+  const fire = point('fire', 0, 7)
+  // 只让固定家具投影。炉火亮度可以逐帧变化，遮挡关系只需计算一次。
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
+  fire.castShadow = true
+  const shadow = fire.shadow
+  shadow.autoUpdate = false
+  shadow.needsUpdate = true
+  shadow.camera.near = 0.05
+  shadow.camera.updateProjectionMatrix()
+  shadow.normalBias = 0.008
+  shadow.bias = -0.0008
+  shadow.radius = 6
+  shadow.intensity = 0.64
+  return { fire, coals: point('coals', 0, 2.8) }
+}
+
+/** 海面波峰映出薄冰，波谷遮住镜像。靠岸时视线更陡，倒影随之变淡。 */
+function makeSea(waves: Texture, time: Uniform<number>) {
+  waves.anisotropy = 8
+  return new ShaderMaterial({
+    transparent: true,
+    toneMapped: false,
+    depthWrite: false,
+    uniforms: { waves: { value: waves }, time },
+    vertexShader: `
+      varying vec3 surface;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.);
+        surface = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D waves;
+      uniform float time;
+      varying vec3 surface;
+      void main() {
+        vec2 uv = surface.xz * vec2(.21, .019);
+        float swell = texture2D(waves, uv * .59 - vec2(.009, .002) * time).g - .5;
+        float slope = texture2D(waves, uv + vec2(.011, .003) * time + .24 * swell).g - .5;
+        float crest = smoothstep(-.025, .035, slope + .65 * swell);
+        float offshore = smoothstep(15., 43., length(surface - cameraPosition));
+        float reflection = offshore * (.154 + .59 * crest * crest);
+        vec3 water = mix(vec3(.001, .004, .016), vec3(.002, .013, .042), crest);
+        gl_FragColor = vec4(water, 1. - reflection);
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+}
+
+/** 窗外远景使用顶点色，水面下的冰山镜像与真实峰面共用网格。 */
+function setSurfaces(model: Group, time: Uniform<number>) {
+  const embers = new MeshStandardMaterial({
+    color: '#140f12',
+    metalness: 0.94,
+    roughness: 0.96,
+    toneMapped: false,
+    emissive: '#fa4707',
+    emissiveIntensity: 0,
+  })
+  let contact: MeshBasicMaterial | undefined
+  const snow = new MeshBasicMaterial({ vertexColors: true })
+  const ice = new MeshBasicMaterial({ vertexColors: true })
+  const moon = new Vector3(-0.65, 1, 0.56).normalize()
+  const normal = new Vector3()
+  const tinted = new Set<number>()
+  const fixed = new Set([
+    'Stove', 'Chair', 'HearthCarrier', 'SideStump', 'Block', 'SupplyBench', 'CoffeeCounter', 'WoodRack', 'Entrance',
+  ])
+  model.traverse((node) => {
+    if (!(node instanceof Mesh)) return
+    const surface = node.material as MeshStandardMaterial
+    const parent = node.parent!.name
+    node.castShadow = fixed.has(parent) && !surface.transparent
+    node.receiveShadow = node.castShadow || parent === 'Cabin' || parent === 'Carpet'
+    if (parent.startsWith('FireLog') && surface.name !== 'Ember') {
+      // 焦木只保留漫反射，火光落到劈面上时也能看见木纹。
+      node.material = new MeshLambertMaterial({ map: surface.map, vertexColors: true, color: '#c79e8b' })
+      return
+    }
+    if (parent === 'Glacier') {
+      // 冰壁顶点已包含不同厚度的透光色。浮冰表面按月光方向着色。
+      node.material = new MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+      return
+    }
+    switch (surface.name) {
+      case 'Pine':
+        surface.roughness = 0.83
+        surface.normalScale.set(1.38, -1.38)
+        surface.color.set('#bfd6ec')
+        surface.map!.anisotropy = 8
+        surface.normalMap!.anisotropy = 4
+        surface.roughnessMap!.anisotropy = 4
+        break
+      case 'Wool':
+        surface.color.setScalar(1.42)
+        break
+      case 'EndGrain':
+        surface.map!.anisotropy = 4
+        surface.roughness = 0.57
+        break
+      case 'Iron':
+        surface.color.set('#393841')
+        surface.metalness = 0.49
+        break
+      case 'Cloud':
+        surface.emissive.set('#ffb054')
+        surface.emissiveIntensity = 10
+        break
+      case 'Fir':
+      case 'Ice': {
+        // 远处雪景只受月光影响。按网格计算一次明暗，树的实例共用顶点色。
+        const geometry = node.geometry
+        if (!tinted.has(geometry.id)) {
+          tinted.add(geometry.id)
+          const { color, normal: normals } = geometry.attributes
+          for (let i = 0; i < color.count; i++) {
+            normal.fromBufferAttribute(normals, i)
+            const shade = 0.16 + 0.61 * Math.max(0, normal.dot(moon))
+            color.setXYZ(i, color.getX(i) * shade * 0.27, color.getY(i) * shade * 0.54, color.getZ(i) * shade)
+          }
+        }
+        node.material = surface.name === 'Fir' ? snow : ice
+        break
+      }
+      case 'Sea':
+        node.material = makeSea(surface.normalMap!, time)
+        break
+      case 'Glass':
+        surface.roughness = 0.58
+        surface.metalness = 0.04
+        surface.depthWrite = false
+        break
+      case 'Paper':
+        surface.depthWrite = false
+        break
+      case 'JarGlass':
+        surface.envMapIntensity = 0.86
+        surface.depthWrite = false
+        break
+      case 'Contact':
+        // 阴影贴片只压暗接触处，不能反射火光。
+        contact ??= new MeshBasicMaterial({ map: surface.map, transparent: true, depthWrite: false })
+        node.material = contact
+        break
+      case 'Ember':
+        node.material = embers
+        break
+      case 'Sky':
+        node.material = new MeshBasicMaterial({ map: surface.emissiveMap, color: surface.emissive })
+        break
+    }
+  })
+  const glacier = model.getObjectByName('Glacier')!
+  const mirror = glacier.clone()
+  mirror.name = 'Reflection'
+  mirror.scale.y = -1
+  model.add(mirror)
+  return embers
+}
+
+/** 让两层火焰都处于门框后方，侧面观察时能看到火苗间的间距。 */
+function makeFlames(model: Group, texture: Texture) {
+  texture.colorSpace = SRGBColorSpace
+  const source = model.getObjectByName('FireSource')!
+  const group = new Group()
+  group.position.copy(source.position)
+  group.rotation.y = model.getObjectByName('Stove')!.rotation.y
+  model.add(group)
+  return [-0.055, -0.184].map((depth) => {
+    const material = new MeshBasicMaterial({
+      color: new Color(2.9, 1.22, 0.98), map: texture, toneMapped: false, transparent: true, depthWrite: false,
+    })
+    const plane = new Mesh(new PlaneGeometry(0.731, 0.654), material)
+    plane.position.set(0, 0.306, depth)
+    group.add(plane)
+    return plane
+  })
+}
+
+/** 加载 GLB 和火焰贴图。调用方在游戏循环中依次更新和绘制场景。 */
 export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView> {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = AgXToneMapping
-  renderer.toneMappingExposure = 1.27
+  renderer.toneMappingExposure = 1.09
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-
   const scene = new Scene()
-  scene.background = new Color('#090f1d')
-  const camera = new PerspectiveCamera(sample.camera.fov, 1, 0.05, 130)
-  camera.position.fromArray(sample.camera.position)
-  camera.lookAt(sample.camera.target[0], sample.camera.target[1], sample.camera.target[2])
-
+  scene.background = new Color('#08132e')
+  const camera = new PerspectiveCamera(54, 1, 0.028, 240)
   const directory = `${import.meta.env.BASE_URL}cabin/`
-  const [gltf, flameTexture] = await Promise.all([
-    new GLTFLoader().loadAsync(`${directory}lighting.glb`),
+  const [gltf, texture] = await Promise.all([
+    new GLTFLoader().loadAsync(`${directory}cabin.glb`),
     new TextureLoader().loadAsync(`${directory}flame.png`),
   ])
-  scene.add(gltf.scene)
+  const model = gltf.scene
+  for (const name of ['WetGrounds', 'CoffeeGrounds', 'CoffeeInCup']) model.getObjectByName(name)!.visible = false
+  scene.add(model)
+  const sash = model.getObjectByName('WindowSash')!
+  const { fire, coals } = addLighting(scene, renderer)
+  const seaTime = new Uniform(0)
+  const embers = setSurfaces(model, seaTime)
+  const flames = makeFlames(model, texture)
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  let view = plan.cameras.entry
+  let elapsed = 0
+  let fireStrength = 0
+  let windowAngle = 0
 
-  const sash = gltf.scene.getObjectByName('WindowSash')
-  if (!sash) throw new Error('模型中缺少窗扇')
-
-  scene.add(new HemisphereLight('#a8c4fa', '#655c64', 0.48))
-
-  const outside = new DirectionalLight('#a3c5ff', 1.08)
-  outside.position.set(-6, 11, 9)
-  scene.add(outside)
-
-  const moon = new PointLight(sample.moon.color, sample.moon.power * 0.034, 12)
-  moon.position.fromArray(sample.moon.position)
-  scene.add(moon)
-
-  const lamp = new PointLight(sample.lamp.color, sample.lamp.power * 0.38, 5)
-  lamp.position.fromArray(sample.lamp.position)
-  scene.add(lamp)
-
-  const fire = new PointLight(sample.fire.color, 0, 8)
-  fire.position.fromArray(sample.fire.light)
-  const fireBounce = new PointLight(sample.fire.color, 0, 5)
-  fireBounce.position.fromArray(sample.fire.bounce)
-  scene.add(fire, fireBounce)
-
-  const embers = new MeshStandardMaterial({
-    color: '#331818',
-    roughness: 0.9,
-    emissive: '#ff5728',
-    emissiveIntensity: 0,
-  })
-  gltf.scene.traverse((object) => {
-    if (object instanceof Mesh && object.name.startsWith('FireEmber_')) object.material = embers
-  })
-
-  flameTexture.colorSpace = SRGBColorSpace
-  const fireShape = new Group()
-  fireShape.position.fromArray(sample.fire.position)
-  const flameLayers = [0, -0.13, -0.24].map((depth) => {
-    const material = new MeshBasicMaterial({
-      color: new Color().setScalar(2.5),
-      map: flameTexture,
-      transparent: true,
-      depthWrite: false,
-    })
-    const plane = new Mesh(new PlaneGeometry(0.82, 0.49), material)
-    plane.position.set(0, 0.2, depth)
-    fireShape.add(plane)
-    return plane
-  })
-  scene.add(fireShape)
-
-  let fireStrength = 1
-  let windowAngle = sash.rotation.y
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const resize = () => {
+  function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
+    if (!width || !height) return
     renderer.setSize(width, height, false)
-    camera.aspect = width / Math.max(1, height)
+    camera.aspect = width / height
+    // 窄窗口要同时看见炉膛和左窗，超窄时限制广角畸变。
+    const lens = Math.tan(MathUtils.degToRad(view.fov / 2)) * Math.max(1, 1.53 / camera.aspect)
+    camera.fov = Math.min(106, MathUtils.radToDeg(2 * Math.atan(lens)))
     camera.updateProjectionMatrix()
   }
+  function frame(name: CameraName) {
+    view = plan.cameras[name]
+    camera.position.fromArray(view.position)
+    camera.lookAt(view.target[0], view.target[1], view.target[2])
+    resize()
+  }
   new ResizeObserver(resize).observe(canvas)
-  resize()
-
-  let last = performance.now()
-  renderer.setAnimationLoop((now) => {
-    const delta = Math.min((now - last) / 1000, 0.1)
-    last = now
-    const t = reduceMotion.matches ? 0 : now / 1000
-    const frame = fireFrame(fireStrength, t)
-    fire.intensity = frame.light * sample.fire.power * 0.29
-    fireBounce.intensity = frame.light * sample.fire.power * 0.064
-    embers.emissiveIntensity = frame.ember * 2.7
-    fireShape.visible = frame.flame > 0
-
-    flameLayers.forEach((layer, i) => {
-      const wave = t * (9 + 0.94 * i) + i * 1.26
-      layer.rotation.z = 0.075 * Math.sin(wave)
-      layer.scale.y = 0.91 + 0.095 * Math.sin(wave * 1.33)
-      layer.scale.x = i === 0 ? 1 : 0.92
-      layer.material.opacity = frame.flame * (1 - i * 0.23)
-    })
-    sash.rotation.y = reduceMotion.matches ? windowAngle : MathUtils.damp(sash.rotation.y, windowAngle, 9, delta)
-    renderer.render(scene, camera)
-  })
-
+  frame('entry')
   return {
+    scene, camera, renderer, model, frame,
     setFire(strength) {
       fireStrength = MathUtils.clamp(strength, 0, 1)
     },
     setWindow(open) {
-      windowAngle = open ? -0.31 : 0
+      windowAngle = open ? MathUtils.degToRad(65) : 0
+    },
+    update(delta) {
+      if (!reducedMotion.matches) elapsed += delta
+      seaTime.value = elapsed
+      const strength = fireFrame(fireStrength, elapsed)
+      fire.intensity = strength.light * 3.95
+      coals.intensity = strength.light * 0.064
+      embers.emissiveIntensity = strength.ember * 0.94
+      flames.forEach((layer, i) => {
+        const wave = elapsed * (9 + 0.94 * i) + i * 1.26
+        layer.visible = fireStrength > 0
+        layer.rotation.z = 0.062 * Math.sin(wave)
+        // 只拉伸炉床上方的火苗，让焰根始终贴住余烬。
+        layer.scale.y = (0.43 + 0.57 * fireStrength) * (0.98 + 0.084 * Math.sin(wave * 1.33))
+        layer.position.y = 0.327 * layer.scale.y - 0.021
+        layer.material.opacity = strength.flame * (1 - i * 0.18)
+      })
+      sash.rotation.y = reducedMotion.matches ? windowAngle : MathUtils.damp(sash.rotation.y, windowAngle, 9, delta)
+    },
+    render() {
+      renderer.render(scene, camera)
     },
   }
 }

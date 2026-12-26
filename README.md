@@ -1,36 +1,57 @@
 # 极夜木屋
 
-桌面浏览器打开炉边灯光样片后，点按 **炉火** 可以点燃或熄灭。点按 **窗户** 可以开关窄窗扇。炉火熄灭后，窗边冷光和桌灯提供照明。
+在桌面浏览器里查看极夜海湾、松木小屋和手冲器具。场景预览可切换四个镜头，按住鼠标左键拖动环顾。场景布局见[设计图册](docs/design/README.md)。
 
 ## 启动
 
-安装 Node.js 24 以上版本和 pnpm 12.9.1。在项目目录执行下面两条命令。
+使用 Node.js 24 以上版本和 pnpm 12.9.1。在仓库根目录执行下面两条命令。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-在支持 WebGL 2 的桌面浏览器中打开终端给出的地址。运行 `pnpm test` 检查炉火参数、窗扇节点和贴图。运行 `pnpm build` 生成 `dist/`。
+用支持 WebGL 2 的桌面浏览器打开终端给出的地址。键位用于检查场景和照明。
 
-## 重建灯光样片
+| 按键 | 作用 | Cycles 参考图 |
+| --- | --- | --- |
+| 1 | 从入口看全景窗 | [入口](art/cycles/entry.jpg) |
+| 2 | 看炉膛和炉顶 | [炉边](art/cycles/hearth.jpg) |
+| 3 | 看手冲台 | [台面](art/cycles/counter.jpg) |
+| 4 | 坐在椅子上看海湾 | [座位](art/cycles/seat.jpg) |
+| F | 切换炉火照明 | |
+| O | 开关左窗 | |
 
-使用 Blender 5.2。把 `CABIN_CACHE` 设为工作卷上的绝对路径。如果终端找不到 `blender`，把 `BLENDER_BIN` 设为 Blender 可执行文件的绝对路径。
+运行 `pnpm test` 检查模拟、模型和滤纸尺寸。运行 `pnpm build` 生成 `dist/`。
+
+## 在 Blender 重建木屋
+
+使用 Blender 5.2。将 `CABIN_CACHE` 指向工作卷上的专用制作目录。如果终端找不到 `blender`，将 `BLENDER_BIN` 设为 Blender 可执行文件的绝对路径。
 
 ```sh
-CABIN_CACHE=/path/to/work-volume/cabin-cache ./tools/blender/render-sample.sh
+CABIN_CACHE=/path/to/work-volume/cabin-cache ./tools/scene/build.sh
 ```
 
-脚本生成带材质的 `public/cabin/lighting.glb` 和单独加载的火焰贴图 `public/cabin/flame.png`，并将 Blender 工程和贴图源文件放在 `CABIN_CACHE`。脚本用 Cycles CPU 从同一个相机渲染[点火参考图](docs/lighting/fire-on.jpg)和[熄火参考图](docs/lighting/fire-off.jpg)。传入 `--output /path/to/output` 可将导出文件和渲染输出到另一个目录。
+脚本读取 `art/` 中的松木、羊毛毯和极夜天幕贴图。几何、材质和环境遮蔽由 `tools/scene/` 生成。大工程和临时文件都写入制作目录，打开其中的 `cabin.blend` 即可修改模型。
 
-## 场景坐标
+默认写入 `public/cabin/cabin.glb` 和 `public/cabin/flame.png`。Cycles 使用 CPU 渲染四个镜头，输出到 `art/cycles/`。用 `--output /path/to/output` 指定另一处输出目录。用 `--views seat --width 960 --samples 4` 只渲染座位小图。只导出模型时传入空的 `--views`。
 
-浏览器使用米制坐标。地面为 `y=0`，主窗位于 `z≈-3`，镜头面向 `-Z`，左侧是手冲台，右侧是炉子。Blender 将浏览器坐标 `(x, y, z)` 转成 `(x, -z, y)`。
+## 读取坐标和节点
 
-| 节点或设置 | 用途 |
+[场景清单](src/view/cabin.json)以米为单位。原点在房间中央地面，Y 轴向上，入口朝向 −Z。Blender 将浏览器坐标 `(x, y, z)` 转成 `(x, -z, y)`。
+
+- `cameras` 给出各镜头的位置、目标和垂直视场角。浏览器在窄屏下加大视场角。
+- `anchors` 使用世界坐标，和 GLB 中的同名节点一一对应。
+- `colliders` 的 `min` 和 `max` 是碰撞盒的两个对角。GLB 中的对应节点以 `Collider_` 开头。
+
+| 节点 | 操作 |
 | --- | --- |
-| `src/view/sample.json` | 供 Blender 和浏览器读取的相机与光源参数 |
-| `WindowSash` | 窄窗扇铰链，Three.js 绕本地 Y 轴转动 |
-| `WindowInteraction` | 窗把手前的操作位置 |
-| `StoveInteraction` | 炉门前的操作位置 |
-| `FireEmber_*` | 炉膛内受火势驱动的余烬 |
+| `WindowSash`、`Curtain` | 窗扇绕本地 Y 轴转动 65 度时向室外开启。窗帘的原点在悬挂处。 |
+| `Axe`、`ChopLog`、`SplitLogs` | 斧柄末端是挥斧轴心。整段木头和劈好的柴分别显示。 |
+| `StoveDoor`、`FireLog1` 至 `FireLog3`、`FireTinder` | 炉门沿左铰链旋转。三段木柴和火绒可单独显示。 |
+| `FireSource`、`StoveTop`、`Mercury` | 火苗中心在炉床上方。壶底落在炉顶锚点。温度计从红柱底部向上缩放。 |
+| `Kettle`、`KettleLid`、`Spout`、`Faucet` | 移动壶底时盖子和出水口跟随。水龙头的出水位置固定。 |
+| `HandMill`、`GrinderHandle` | 磨把绕手磨中心的本地 Y 轴转动。 |
+| `Brewer`、`FilterPaper`、`CoffeeGrounds`、`WetGrounds` | 滤杯里只有一张纸。粉床有干湿两种外观。 |
+| `Cup`、`CoffeeInCup` | 杯底是拾放原点，杯内液面跟随杯子。 |
+| `Seat`、`SideTable` | 标记椅面和边几上的放杯位置。 |
