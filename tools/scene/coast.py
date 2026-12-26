@@ -1,11 +1,11 @@
 """具有独立视差的雪岸、针叶林、冰山和夜空。"""
 
-import math
+from math import sin, cos
 from random import Random
+
 import bpy
 import glacier
-from math import sin, cos, exp
-from mesh import Part, TAU, Vector, linear, rng
+from mesh import Part, TAU, linear, rng
 from spruce import spruce
 
 WATER = -3.54
