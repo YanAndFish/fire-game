@@ -79,7 +79,8 @@ def maps(cache):
     bark = .17 + .46*stone + .055*np.sin(171*x+2*np.cos(13*y+x*3)) - .128*splits**16
     save("bark",bark[...,None]*[1,.669,.482])
     normals("bark-grooves", bark, 3.1)
-    wave = sum(np.cos(x*rng.uniform(-13,13)+y*rng.uniform(16,180)+rng.random()*6)
+    # x 和 y 的跨度都是 2。整倍数的半周期使相邻贴图的波峰接在一起。
+    wave = sum(np.cos(np.pi * (x*round(rng.uniform(-4,4)) + y*round(rng.uniform(5,57))) + rng.random()*6)
                for _ in range(18)) / 18
     normals("waves", wave, 0.44)
     # 每束火焰有独立的弯折和焰心，叠在两片有间距的炉内平面上。
@@ -160,9 +161,9 @@ def materials(cache):
     material("Stone", texture="granite.jpg", normal="rock")
     material("EndGrain", texture="rings.jpg")
     material("Sky","000000",texture="polar-sky.jpg",glow=.76)
-    material("Sea","193c69",.17,.51,normal="waves")
+    material("Sea","0a2146",.21,.57,normal="waves")
     material("Fir")
-    material("Ice",rough=.47)
+    material("Ice",rough=.33)
     material("Iron","292831",.41,.63)
     material("Pewter","77757b",.29,.84)
     material("Brass","e39b55",.28,.81)
@@ -198,3 +199,7 @@ def cycles_tint():
         tint.layer_name = "Tint"
         tree.links.new(tint.outputs["Color"],mix.inputs[2])
         tree.links.new(mix.outputs["Color"],base)
+        if mat.name == "Ice":
+            # 蓝冰的顶点色包含透过薄边的月光，背光面也能看到内部的冷色。
+            tree.links.new(tint.outputs["Color"],p.inputs["Emission Color"])
+            p.inputs["Emission Strength"].default_value = .56

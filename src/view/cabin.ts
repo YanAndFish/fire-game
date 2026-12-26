@@ -16,9 +16,11 @@ import {
   PlaneGeometry,
   PointLight,
   Scene,
+  ShaderMaterial,
   SpotLight,
   SRGBColorSpace,
   TextureLoader,
+  Uniform,
   Vector3,
   WebGLRenderer,
 } from 'three'
@@ -101,8 +103,43 @@ function addLighting(scene: Scene, renderer: WebGLRenderer) {
   return { fire, coals: point('coals', 0, 2.8) }
 }
 
+/** 海面波峰映出薄冰，波谷遮住镜像。靠岸时视线更陡，倒影随之变淡。 */
+function makeSea(waves: Texture, time: Uniform<number>) {
+  waves.anisotropy = 8
+  return new ShaderMaterial({
+    transparent: true,
+    toneMapped: false,
+    depthWrite: false,
+    uniforms: { waves: { value: waves }, time },
+    vertexShader: `
+      varying vec3 surface;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.);
+        surface = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D waves;
+      uniform float time;
+      varying vec3 surface;
+      void main() {
+        vec2 uv = surface.xz * vec2(.21, .019);
+        float swell = texture2D(waves, uv * .59 - vec2(.009, .002) * time).g - .5;
+        float slope = texture2D(waves, uv + vec2(.011, .003) * time + .24 * swell).g - .5;
+        float crest = smoothstep(-.025, .035, slope + .65 * swell);
+        float offshore = smoothstep(15., 43., length(surface - cameraPosition));
+        float reflection = offshore * (.154 + .59 * crest * crest);
+        vec3 water = mix(vec3(.001, .004, .016), vec3(.002, .013, .042), crest);
+        gl_FragColor = vec4(water, 1. - reflection);
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+}
+
 /** 窗外远景使用顶点色，水面下的冰山镜像与真实峰面共用网格。 */
-function setSurfaces(model: Group) {
+function setSurfaces(model: Group, time: Uniform<number>) {
   const embers = new MeshStandardMaterial({
     color: '#140f12',
     metalness: 0.94,
@@ -129,6 +166,11 @@ function setSurfaces(model: Group) {
     if (parent.startsWith('FireLog') && surface.name !== 'Ember') {
       // 焦木只保留漫反射，火光落到劈面上时也能看见木纹。
       node.material = new MeshLambertMaterial({ map: surface.map, vertexColors: true, color: '#c79e8b' })
+      return
+    }
+    if (parent === 'Glacier') {
+      // 冰壁顶点已包含不同厚度的透光色。浮冰表面按月光方向着色。
+      node.material = new MeshBasicMaterial({ vertexColors: true, toneMapped: false })
       return
     }
     switch (surface.name) {
@@ -172,13 +214,7 @@ function setSurfaces(model: Group) {
         break
       }
       case 'Sea':
-        surface.transparent = true
-        surface.opacity = 0.868
-        surface.envMapIntensity = 0.009
-        surface.emissive.set(0x031429)
-        surface.roughness = 0.49
-        surface.metalness = 0.06
-        surface.depthWrite = false
+        node.material = makeSea(surface.normalMap!, time)
         break
       case 'Glass':
         surface.roughness = 0.58
@@ -251,7 +287,8 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   scene.add(model)
   const sash = model.getObjectByName('WindowSash')!
   const { fire, coals } = addLighting(scene, renderer)
-  const embers = setSurfaces(model)
+  const seaTime = new Uniform(0)
+  const embers = setSurfaces(model, seaTime)
   const flames = makeFlames(model, texture)
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let view = plan.cameras.entry
@@ -287,6 +324,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
     },
     update(delta) {
       if (!reducedMotion.matches) elapsed += delta
+      seaTime.value = elapsed
       const strength = fireFrame(fireStrength, elapsed)
       fire.intensity = strength.light * 3.95
       coals.intensity = strength.light * 0.064

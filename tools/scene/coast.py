@@ -3,6 +3,7 @@
 import math
 from random import Random
 import bpy
+import glacier
 from math import sin, cos, exp
 from mesh import Part, TAU, Vector, linear, rng
 from spruce import spruce
@@ -54,71 +55,8 @@ def sky_and_sea():
 
 
 def iceberg():
-    """用不等高环带构成一整座冰山，长裂纹沿冰体的竖向沟壑延伸。"""
-    ice = Part("Glacier",ICE_CENTER)
-    verts, faces, colors = [], [], []
-    cols, rings = 213, 46
-    # 正面从左侧断崖起伏至偏右最高点，末段沿缓坡入海。
-    profile = [(-1,.168),(-.92,.467),(-.72,.393),(-.57,.579),(-.521,.825),
-               (-.42,.867),(-.28,.785),(-.08,.94),(.034,1),(.236,.883),
-               (.43,.762),(.55,.778),(.74,.552),(.92,.517),(1,.174)]
-    def ridge(x):
-        for (a,ya),(b,yb) in zip(profile,profile[1:]):
-            if x <= b:
-                return ya+(yb-ya)*(x-a)/(b-a)
-        return .174
-
-    def relief(a, u):
-        """保留连续的冰缝走向，同时让各个高度的断面有细微偏移。"""
-        return .45*sin(26*a+sin(u*7)) + .25*sin(61*a+u*3) + .3*sin(106*a-u*2.6)
-
-    for j in range(rings+1):
-        t = j/rings
-        for i in range(cols):
-            a = TAU*i/cols
-            u = min(t/.765,1)
-            x = cos(a)
-            fold = relief(a,u)
-            edge = .48*sin(a*8+1.5) + .203*sin(17*a) + .19*sin(a*42+u)
-            groove = max(0, -fold*.98)**2
-            flank = 1-.161*u**.39 - .047*u**5 + .137*edge + .073*fold - .112*groove
-            crest = max(0,(t-.765)/.235)
-            y = (ridge(x)+.045*edge+.022*fold)*u
-            y += (.938-y)*crest + .021*sin(8*a+crest*2)*crest
-            radial = flank*(1-crest)
-            px = x*21.68*radial - (1-u)*2 + .502*sin(a*19+u*3.8) + .174*sin(a*71+u*8)*(1-crest)
-            pz = (12.1*sin(a)+2*cos(5*a)+1.59*sin(11*a))*radial
-            py = y*11.45-.365 + rng.uniform(-.166,.166)
-            verts.append((px,py,pz))
-            shade = max(.1,min(1, .55 + .29*fold+.38*edge-.26*groove + rng.uniform(-.08,.08)))
-            snow = max(0,min(1, (t-.751+.034*fold+.056*edge)*16 ))
-            blue = Vector(linear("093c78")).lerp(Vector(linear("85d4ff")),shade**2)
-            blue = blue.lerp(Vector(linear("def4ff")),snow)
-            blue = blue.lerp(Vector(linear("4fe9ff")),(1-u)**20)
-            colors.append(tuple(blue*(1-.69*groove)))
-            if j:
-                k,l = (j-1)*cols+i,(j-1)*cols+(i+1)%cols
-                faces.extend([(k,k+cols,l),(l,k+cols,l+cols)])
-    ice.batch("Ice").add(verts,faces,colors)
-    for i in range(1,cols//2):
-        start = rng.randint(1,30)
-        size = rng.randint(3,16)
-        v, f = [], []
-        for j in range(start,min(41,start+size)):
-            center = Vector(verts[j*cols+i])+Vector((0,.009,.016))
-            width = .007+.027*sin((j-start)*math.pi/size)
-            v.extend((center-Vector((width,0,0)),center+Vector((width,0,0))))
-            k = len(v)-2
-            if k:
-                f.append((k-2,k-1,k+1,k))
-        ice.batch("Ice").add(v,f,rng.choice(("0e3365","175287","6cc5ed")))
-    for i in range(351):
-        a = rng.uniform(.1,3.041)
-        x,z = 20.49*cos(a)-2,13*sin(a)+2*cos(a*5)+1.59*sin(11*a)
-        width = rng.uniform(.074,.748)
-        ice.pad((x,.06,z+rng.uniform(.1,1.55)),(width,.113,width*.4),"Ice",
-                rng.choice(("a6edff","52cbff","ace1fe")),n=5,steps=3,tuft=.21)
-    ice.finish()
+    """将冰山放在海湾的水面上。"""
+    glacier.iceberg(ICE_CENTER)
 
 
 def woods():
