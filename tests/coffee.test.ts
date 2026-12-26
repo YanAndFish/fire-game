@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Ray, Vector3 } from 'three'
 import { createCoffeeTargets } from '../src/coffee/actions.ts'
+import { coffeeSuggestion } from '../src/coffee/game.ts'
 import { createCoffeeSound } from '../src/coffee/sound.ts'
 import { createAimPicker } from '../src/player/aim.ts'
 import { createSeating, seatedActions, SEAT_COLLIDER } from '../src/seating/seat.ts'
@@ -181,6 +182,19 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
   brew(false)
   press(seatedActions.drink)
   assert.equal(session.state.brew.pouredMl, 0)
+})
+
+test('炉火未点着时，拿着装好水的壶会先收到放壶建议', () => {
+  const session = createCabinSession(() => {})
+  const chop = { target: 'Chop', action: 'chop' } as const
+  session.press(chop, 'keyboard')
+  for (let tick = 0; tick < 30; tick++) session.advance(STEP_SECONDS, chop)
+  assert.equal(session.state.wood, 'split')
+  session.press({ target: 'Sink', action: 'fill-kettle' }, 'keyboard')
+  assert.equal(session.state.kettle.location, 'hand')
+  assert.equal(coffeeSuggestion(session.state), '先把水壶放上炉顶，再生火。')
+  session.press({ target: 'StoveTop', action: 'set-kettle-on-stove' }, 'keyboard')
+  assert.equal(coffeeSuggestion(session.state), null)
 })
 
 test('研磨松手后的循环音量降到零', () => {
