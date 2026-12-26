@@ -26,6 +26,10 @@ pnpm dev
 
 运行 `pnpm test` 检查行走、模拟和模型。运行 `pnpm build` 生成 `dist/`。Cycles 参考图在 [art/cycles](art/cycles/) 下。
 
+## 验证生产构建
+
+安装 Chrome 后运行 `pnpm test:e2e`。命令先生成 `dist/`，再启动本机预览。测试通过键盘完成手冲和坐姿操作，并检查音效、静音和暂停。使用 Chromium 或其他位置的 Chrome 时，将 `CHROME_BIN` 设为浏览器可执行文件的绝对路径。
+
 ## 在 Blender 重建木屋
 
 使用 Blender 5.2。将 `CABIN_CACHE` 指向工作卷上的专用制作目录。如果终端找不到 `blender`，将 `BLENDER_BIN` 设为 Blender 可执行文件的绝对路径。
