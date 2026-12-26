@@ -10,6 +10,7 @@ import plan from '../src/view/cabin.json' with { type: 'json' }
 import { hearthActions, type ActionSelection, type ActionTarget } from '../src/world/actions.ts'
 import { readColliders } from '../src/world/collision.ts'
 import { createCabinSession } from '../src/world/session.ts'
+import type { CabinView } from '../src/view/cabin.ts'
 
 /** 返回从眼睛指向指定物件的瞄准射线。 */
 function aim(eye: Vector3, point: Vector3) {
@@ -21,6 +22,20 @@ function named(targets: readonly ActionTarget[], id: string) {
   const target = targets.find((target) => target.id === id)
   assert.ok(target, id)
   return target
+}
+
+/** 在相机测试中使用与场景相同的机位清单。 */
+function testView(camera: PerspectiveCamera): Pick<CabinView, 'camera' | 'frame'> {
+  return {
+    camera,
+    frame(name) {
+      const { position, target, fov } = plan.cameras[name]
+      camera.position.fromArray(position)
+      camera.lookAt(target[0], target[1], target[2])
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    },
+  }
 }
 
 test('从手冲台通道可以分别瞄准陶杯和滤杯', () => {
@@ -43,7 +58,7 @@ test('坐下时可以操作完全打开的窗栓', () => {
     radius: 0.23, host: 'FrontWall', action: hearthActions.WindowInteraction,
   }
   const pick = createAimPicker(readColliders(plan.colliders))
-  const seating = createSeating(camera, window, table)
+  const seating = createSeating(testView(camera), [window], table)
   seating.setSeated(true)
 
   const hinge = new Vector3(-2.75, 0.721, -2.947)
@@ -59,19 +74,19 @@ test('坐下时可以操作完全打开的窗栓', () => {
   assert.equal(camera.fov, 54)
 })
 
-test('坐下的初始画面能同时容纳炉门和边桌杯位', () => {
+test('从椅子起身时回到入座前的位置并保持视线朝向', () => {
   const camera = new PerspectiveCamera(54, 16 / 9)
+  const standing = new Vector3(0.4, 1.53, 1.15)
+  camera.position.copy(standing)
   const targets = createCoffeeTargets()
-  const window: ActionTarget = {
-    id: 'WindowInteraction', position: new Vector3().fromArray(plan.anchors.WindowInteraction),
-    radius: 0.23, host: 'FrontWall', action: hearthActions.WindowInteraction,
-  }
-  createSeating(camera, window, named(targets, 'SideTable')).setSeated(true)
-  camera.updateMatrixWorld()
-  for (const anchor of [plan.anchors.StoveInteraction, plan.anchors.SideTable]) {
-    const point = new Vector3().fromArray(anchor).project(camera)
-    assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1, `目标超出画面 ${anchor}`)
-  }
+  const seating = createSeating(testView(camera), [], named(targets, 'SideTable'))
+  seating.setSeated(true)
+  assert.deepEqual(camera.position.toArray(), plan.cameras.seat.position)
+  camera.lookAt(0.458, 0.55, -0.235)
+  const direction = camera.getWorldDirection(new Vector3())
+  seating.setSeated(false)
+  assert.ok(camera.position.equals(standing))
+  assert.ok(direction.distanceTo(camera.getWorldDirection(new Vector3())) < 1e-8)
 })
 
 test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
@@ -135,6 +150,8 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
     press({ target: 'Logs', action: 'take-wood' })
     press({ target: 'StoveInteraction', action: 'add-wood' })
   }
+  press({ target: 'Tinder', action: 'take-tinder' })
+  press({ target: 'Matches', action: 'take-matches' })
   press({ target: 'Tinder', action: 'add-tinder' })
   press({ target: 'Matches', action: 'ignite' })
 

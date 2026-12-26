@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { getCarriedItem } from '../simulation/index.ts'
-import plan from '../view/cabin.json' with { type: 'json' }
 import type { ActionTarget } from '../world/actions.ts'
+import { actionTarget, type CabinAnchor } from '../world/hearth.ts'
 
 /** 创建手冲台、炉顶、椅面和边桌上的操作目标。 */
 export function createCoffeeTargets(): ActionTarget[] {
@@ -9,15 +9,12 @@ export function createCoffeeTargets(): ActionTarget[] {
 
   /** 从场景清单取锚点，手冲台上的器具从通道一侧操作。 */
   function target(
-    id: keyof typeof plan.anchors,
+    id: CabinAnchor,
     radius: number,
     action: ActionTarget['action'],
     host: string,
   ): ActionTarget {
-    return {
-      id, position: new Vector3().fromArray(plan.anchors[id]), radius, action, host,
-      normal: host === 'Counter' ? counter : undefined,
-    }
+    return actionTarget(id, action, radius, host, host === 'Counter' ? counter : undefined)
   }
 
   const cup = target('CupRest', 0.11, () => 'take-cup', 'Counter')
@@ -29,8 +26,11 @@ export function createCoffeeTargets(): ActionTarget[] {
   table.position.y += 0.055
 
   return [
-    target('StoveTop', 0.21, ({ kettle }) =>
-      kettle.location === 'stove' ? 'take-kettle-from-stove' : 'set-kettle-on-stove', 'Stove'),
+    {
+      ...target('StoveTop', 0.25, ({ kettle }) =>
+        kettle.location === 'stove' ? 'take-kettle-from-stove' : 'set-kettle-on-stove', 'Stove'),
+      visible: ({ kettle }) => kettle.location === 'stove' || kettle.location === 'hand',
+    },
     target('Sink', 0.22, () => 'fill-kettle', 'Counter'),
     target('KettleRest', 0.16, ({ kettle }) =>
       kettle.location === 'hand' ? 'set-kettle-down' : 'take-kettle-from-rest', 'Counter'),
@@ -40,8 +40,8 @@ export function createCoffeeTargets(): ActionTarget[] {
       if (kettle.location === 'hand' && brew.dose === 'in-filter') return brew.pouredMl ? 'pour' : 'bloom'
       return brew.hasFilter ? 'add-grounds' : 'add-filter'
     }, 'Counter'),
-    cup,
+    { ...cup, visible: ({ brew }) => brew.cup === 'dripper' },
     target('Seat', 0.25, () => 'sit', 'Chair'),
-    table,
+    { ...table, visible: ({ brew }) => brew.cup === 'hand' || brew.cup === 'side-table' },
   ]
 }

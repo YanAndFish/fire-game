@@ -1,6 +1,6 @@
 import { Raycaster, Vector3, type Intersection } from 'three'
 import type { SimulationState } from '../simulation/index.ts'
-import plan from '../view/cabin.json'
+import plan from '../view/cabin.json' with { type: 'json' }
 import type { CabinView } from '../view/cabin.ts'
 import { hearthActions, type ActionTarget } from './actions.ts'
 

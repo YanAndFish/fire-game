@@ -4,6 +4,7 @@ import { createHearthEffects } from '../effects/hearth.ts'
 import { createAimPicker } from '../player/aim.ts'
 import { createPlayerCamera } from '../player/camera.ts'
 import { createPlayerControls, type PointerPoint } from '../player/controls.ts'
+import { seatedActions } from '../seating/seat.ts'
 import { getActionHint, getCabinFeedback, type SimulationEvent, type SimulationState } from '../simulation/index.ts'
 import plan from '../view/cabin.json'
 import type { CabinView } from '../view/cabin.ts'
@@ -33,6 +34,8 @@ export interface CabinExtension {
   readonly onEvent?: (event: SimulationEvent, state: SimulationState) => void
   /** 返回一条下一步建议。返回空值时使用炉火建议。 */
   readonly suggestion?: (state: SimulationState) => string | null
+  /** 返回当前可瞄准的目标。返回 undefined 时使用所有场景目标。 */
+  readonly aimTargets?: (state: SimulationState) => readonly ActionTarget[] | undefined
   /** 返回可忽略的家具名称，例如坐下时相机所在的椅子。 */
   readonly aimCollider?: (state: SimulationState) => string | undefined
 }
@@ -77,7 +80,8 @@ export function startCabinGame(
   function aim(point: PointerPoint | null) {
     const state = session.state
     visible.length = 0
-    for (const target of hearth.targets) if (target.visible?.(state) ?? true) visible.push(target)
+    const targets = extension?.aimTargets?.(state) ?? hearth.targets
+    for (const target of targets) if (target.visible?.(state) ?? true) visible.push(target)
     if (point) {
       const bounds = canvas.getBoundingClientRect()
       coordinates.set((point.x - bounds.left) / bounds.width * 2 - 1, 1 - (point.y - bounds.top) / bounds.height * 2)
@@ -116,6 +120,15 @@ export function startCabinGame(
     syncPause()
   }
 
+  /** 坐姿快捷键和按钮共用与场景操作相同的模拟入口。 */
+  function seatAction(action: keyof typeof seatedActions) {
+    const { seated, paused, brew } = session.state
+    if (!seated || paused || (action === 'drink' && brew.cup !== 'hand')) return false
+    audio.unlock()
+    session.press(seatedActions[action], 'button')
+    return true
+  }
+
   const controls = createPlayerControls(canvas, {
     isPaused: () => session.state.paused,
     look: player.look,
@@ -145,6 +158,7 @@ export function startCabinGame(
     gesture: audio.unlock,
     toggleHelp: hud.toggleHelp,
     toggleMute: () => hud.setMute(audio.toggleMute()),
+    seatAction,
     pointerLockFailed: () => hud.notify('可按住左键拖动环顾'),
   })
   for (const { button, key } of hud.directions) controls.bindDirection(button, key)
@@ -165,8 +179,11 @@ export function startCabinGame(
     audio.unlock()
   })
   hud.lock.addEventListener('click', controls.lockPointer)
+  hud.drink.addEventListener('click', () => seatAction('drink'))
+  hud.stand.addEventListener('click', () => seatAction('stand'))
 
   hearth.update()
+  extension?.update?.(session.state, 0)
   syncPause()
   hud.show()
   view.renderer.setAnimationLoop((now) => {
@@ -196,6 +213,7 @@ export function startCabinGame(
         hint = { enabled: false, mode: 'press', message }
       }
       hud.update(state.roomC, feedback, hint, !pointIsActive, controls.locked, !!centerSelection, performance.now())
+      hud.setSeated(state.seated, state.brew.cup === 'hand')
       if (hud.helpOpen) hud.setSuggestion(extension?.suggestion?.(state) ?? hearthSuggestion(state), controls.locked)
 
       const fireStrength = effects.update(state, feedback, delta)

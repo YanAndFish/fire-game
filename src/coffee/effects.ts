@@ -87,6 +87,7 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
   const sideTable = model.worldToLocal(table.getWorldPosition(new Vector3()))
   const stoveTop = model.worldToLocal(stove.getWorldPosition(new Vector3()))
   const sparePaper = paperStack.getWorldPosition(new Vector3()).add(new Vector3(0, 0.029, 0))
+  const kettlePlaces = { sink: sinkRest, stove: stoveTop, rest: kettleRest }
 
   const direction = new Vector3()
   const target = new Vector3()
@@ -203,7 +204,8 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
         if (sip > 0 && sip < 0.20) cup.visible = false
       } else {
         target.copy(brew.cup === 'side-table' ? sideTable : cupRest)
-        desiredRotation.copy(cupRestRotation)
+        if (brew.cup === 'side-table') desiredRotation.setFromAxisAngle(UP, -1.32)
+        else desiredRotation.copy(cupRestRotation)
       }
       if (!cup.visible) {
         cup.position.copy(cupRest)
@@ -224,9 +226,10 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
         aim.copy(destination)
         model.worldToLocal(aim)
         model.worldToLocal(camera.getWorldPosition(direction)).sub(aim)
-        const facing = Math.atan2(-direction.z, direction.x)
+        // 把壶身偏向一侧，让玩家从壶旁看到壶嘴和进水位置。
+        const facing = Math.atan2(-direction.z, direction.x) + 1.21
         desiredRotation.setFromAxisAngle(UP, facing)
-        tilt.setFromAxisAngle(PORT, 0.90 + 0.055 * Math.sin(time * 2.2))
+        tilt.setFromAxisAngle(PORT, 0.54 + 0.033 * Math.sin(time * 2.2))
         desiredRotation.multiply(tilt)
         // 由壶嘴反算壶底的位置。转动或松手时水流也以实际壶嘴为起点。
         target.copy(aim).addScaledVector(UP, 0.175)
@@ -237,7 +240,7 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
         model.worldToLocal(camera.localToWorld(target.copy(KETTLE_HAND)))
         desiredRotation.setFromAxisAngle(UP, yaw + 0.36)
       } else {
-        target.copy({ sink: sinkRest, stove: stoveTop, rest: kettleRest }[state.kettle.location])
+        target.copy(kettlePlaces[state.kettle.location])
       }
       kettle.position.lerp(target, ease)
       kettle.quaternion.slerp(desiredRotation, ease)

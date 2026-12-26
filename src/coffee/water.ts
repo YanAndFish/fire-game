@@ -34,7 +34,7 @@ export function createWaterStream(scene: Scene) {
       material.opacity = fromTap ? 0.54 : 0.73
       for (let row = 0; row <= segments; row++) {
         const t = row / segments
-        const radius = (fromTap ? 0.003 : 0.0019) * (1 - 0.40 * t)
+        const radius = (fromTap ? 0.003 : 0.0024) * (1 - 0.40 * t)
           * (1 + 0.14 * Math.sin(28 * t - 16 * time))
         for (let side = 0; side < sides; side++) {
           const angle = side * Math.PI * 2 / sides
@@ -96,7 +96,7 @@ export function createSteam(scene: Scene) {
           origin.y + 0.015 + life * (0.19 + intensity * 0.13),
           origin.z + 0.01 * Math.cos(i * 4) + 0.055 * draft * life)
         sprite.scale.set(0.038 + 0.123 * life, 0.058 + 0.17 * life, 1)
-        sprite.material.opacity = 0.17 * intensity * fade * fade
+        sprite.material.opacity = 0.24 * intensity * fade * fade
         sprite.material.rotation = curl * 15
       }
     },

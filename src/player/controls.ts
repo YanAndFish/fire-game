@@ -31,6 +31,8 @@ interface ControlHandlers {
   readonly toggleHelp: () => void
   /** 切换声音的静音状态。 */
   readonly toggleMute: () => void
+  /** 尝试执行坐姿快捷动作。返回 false 时保留按键的默认行为。 */
+  readonly seatAction: (action: 'drink' | 'stand') => boolean
   /** 鼠标锁定未生效时提示玩家用拖动环顾。 */
   readonly pointerLockFailed: () => void
 }
@@ -109,6 +111,12 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
       case 'KeyM':
         handle.gesture()
         handle.toggleMute()
+        break
+      case 'KeyF':
+        if (handle.seatAction('drink')) event.preventDefault()
+        break
+      case 'Space':
+        if (!(element instanceof HTMLButtonElement) && handle.seatAction('stand')) event.preventDefault()
         break
     }
   }, { signal })
