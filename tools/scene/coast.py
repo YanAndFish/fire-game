@@ -12,15 +12,20 @@ ICE_CENTER = (7.8, WATER, -53)
 def sky_and_sea():
     """把远景铺在弧面上。真实水面与图中水平线在远端相接。"""
     sky = Part("Horizon")
-    vertices, uv, faces = [], [], []
+    # 靠窗仰望时能看到接近头顶的天空。只在高处收拢天幕，避免拉伸地平线附近的山脊。
+    vertices, uv, faces = [(0,156,0)], [(.5,.99)], []
+    rings = [(134,-19.37,0), (134,68.77,.78), (134,93.63,.88), (65,142,.96)]
     for i in range(97):
         angle = (i/96-.5)*TAU
-        for j in (0,1):
-            vertices.append((134*sin(angle), -19.37+j*113, -134*cos(angle)))
-            uv.append((angle/3.07+.5,j))
-        k = 2*i
+        for radius, height, v in rings:
+            vertices.append((radius*sin(angle), height, -radius*cos(angle)))
+            uv.append((angle/3.07+.5,v))
         if i:
-            faces.append((k-2,k,k+1,k-1))
+            top = len(vertices)-1
+            count = len(rings)
+            for k in range(top-count+1,top):
+                faces.append((k-count,k,k+1,k-count+1))
+            faces.append((top-count,top,0))
     sky.batch("Sky").add(vertices,faces,uv=uv)
     for i in range(1233):
         a, h = rng.uniform(-1.5,1.5), rng.uniform(6,91)

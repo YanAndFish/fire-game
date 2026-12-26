@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Quaternion, Vector3 } from 'three'
+import { BufferGeometry, Mesh, Quaternion, Raycaster, Vector3 } from 'three'
 import plan from '../src/view/cabin.json' with { type: 'json' }
 import { fireFrame } from '../src/view/fire-frame.ts'
 
@@ -163,6 +163,26 @@ test('发布的木纹材质包含颜色、粗糙度和法线贴图', () => {
 test('远处松林通过实例共用树冠网格', () => {
   const instances = node('FarSpruce').extensions.EXT_mesh_gpu_instancing
   assert.ok(model.accessors[instances.attributes.TRANSLATION].count > 1)
+})
+
+test('从座位或窗边仰望三角窗时，天幕覆盖到屋梁', () => {
+  const primitive = model.meshes[node('Horizon_Sky').mesh].primitives[0]
+  const geometry = new BufferGeometry().setFromPoints(
+    positions('Horizon_Sky').map((p) => new Vector3().fromArray(p)))
+  const indices = model.accessors[primitive.indices]
+  const view = model.bufferViews[indices.bufferView]
+  const start = (view.byteOffset ?? 0) + (indices.byteOffset ?? 0)
+  const width = indices.componentType === 5123 ? 2 : 4
+  geometry.setIndex(Array.from({ length: indices.count }, (_, i) =>
+    binary.readUIntLE(start + i * width, width)))
+  const sky = new Mesh(geometry)
+  const seat = plan.cameras.seat
+  // 在两处分别望向屋梁下缘，射线范围取浏览器相机的近、远裁剪面。
+  for (const [eye, pitch] of [[seat.position, 40], [[0, 1.53, -2.55], 78]] as const) {
+    const direction = new Vector3(0, Math.tan(pitch * Math.PI / 180), -1).normalize()
+    const ray = new Raycaster(new Vector3().fromArray(eye), direction, 0.028, 240)
+    assert.ok(ray.intersectObject(sky).length, `仰角 ${pitch}° 时天幕有缺口`)
+  }
 })
 
 test('四张 Cycles 参考图都不记录 Blender 工程路径', () => {
