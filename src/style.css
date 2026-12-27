@@ -261,6 +261,29 @@ body {
   display: none;
 }
 
+.seat-actions {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 1rem;
+  display: flex;
+  gap: 0.4rem;
+  opacity: 0.78;
+}
+
+.seat-actions:hover,
+.seat-actions:focus-within {
+  opacity: 1;
+}
+
+.seat-actions kbd {
+  font: inherit;
+  color: #d7bb94;
+}
+
+.seated .movement {
+  display: none;
+}
+
 @media (max-width: 410px) {
   .temperature,
   .toolbar {
@@ -295,6 +318,7 @@ body {
 
 @media (pointer: coarse) {
   .intro,
+  .seat-actions kbd,
   #lock {
     display: none;
   }
@@ -319,5 +343,9 @@ body {
 
   .feedback {
     bottom: 7.4rem;
+  }
+
+  .seated .feedback {
+    bottom: 4rem;
   }
 }
