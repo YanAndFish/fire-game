@@ -6,7 +6,7 @@ import { coffeeSuggestion } from '../src/coffee/game.ts'
 import { createCoffeeSound } from '../src/coffee/sound.ts'
 import { createAimPicker } from '../src/player/aim.ts'
 import { createSeating, seatedActions, SEAT_COLLIDER } from '../src/seating/seat.ts'
-import { createSimulation, STEP_SECONDS } from '../src/simulation/index.ts'
+import { createSimulation, dispatchAction, STEP_SECONDS } from '../src/simulation/index.ts'
 import plan from '../src/view/cabin.json' with { type: 'json' }
 import { hearthActions, type ActionSelection, type ActionTarget } from '../src/world/actions.ts'
 import { readColliders } from '../src/world/collision.ts'
@@ -195,6 +195,19 @@ test('炉火未点着时，拿着装好水的壶会先收到放壶建议', () =>
   assert.equal(coffeeSuggestion(session.state), '先把水壶放上炉顶，再生火。')
   session.press({ target: 'StoveTop', action: 'set-kettle-on-stove' }, 'keyboard')
   assert.equal(coffeeSuggestion(session.state), null)
+})
+
+test('放下水壶后，帮助从放壶切换为取边桌上的咖啡', () => {
+  const state = createSimulation()
+  const holdingKettle = {
+    ...state,
+    kettle: { ...state.kettle, location: 'hand' },
+    brew: { ...state.brew, cup: 'side-table' },
+  } as const
+  assert.equal(coffeeSuggestion(holdingKettle), '先把水壶放回手冲台，再拿起边桌上的咖啡。')
+
+  const { state: handsFree } = dispatchAction(holdingKettle, { type: 'interact', action: 'set-kettle-down' })
+  assert.equal(coffeeSuggestion(handsFree), '杯子在边桌上。可以拿起它到窗前坐下。')
 })
 
 test('研磨松手后的循环音量降到零', () => {

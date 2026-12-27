@@ -11,7 +11,11 @@ export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, sea
   if (seated) return '转头看向窗栓或边桌，按 E 或左键操作。'
   if (wood === 'carried' || (roomC >= 27 && !window.open)) return null
   if (brew.cup === 'hand') return '对准窗边的扶手椅坐下。'
-  if (brew.cup === 'side-table') return '杯子在边桌上。可以拿起它到窗前坐下。'
+  if (brew.cup === 'side-table') {
+    return kettle.location === 'hand'
+      ? '先把水壶放回手冲台，再拿起边桌上的咖啡。'
+      : '杯子在边桌上。可以拿起它到窗前坐下。'
+  }
   if (brew.cup === 'dripper') {
     return kettle.location === 'hand' ? '先把水壶放回台面，再拿起滤杯下面的咖啡。' : '拿起滤杯下面的咖啡。'
   }
