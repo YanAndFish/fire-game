@@ -16,7 +16,7 @@ test('只加木柴时，划火柴会提示先放引火物', () => {
   assert.deepEqual(refused.events, [{ type: 'blocked', action: 'ignite', message: '先放入引火物' }])
   assert.equal(refused.state.stove.phase, 'out')
   assert.equal(refused.state.stove.logs, 1)
-  assert.equal(play(refused.state, 'add-tinder', 'ignite').stove.phase, 'lit')
+  assert.equal(play(refused.state, 'take-tinder', 'take-matches', 'add-tinder', 'ignite').stove.phase, 'lit')
 })
 
 test('不到斧头落下就松手时，没有劈好的柴可拿', () => {

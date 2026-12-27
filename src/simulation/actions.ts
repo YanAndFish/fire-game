@@ -83,24 +83,38 @@ const ACTIONS: ActionRules = {
     blocked: ({ stove }) => stove.logs >= 3 ? '炉里已有三块柴' : undefined,
     apply: (state) => ({ ...state, wood: 'none', stove: { ...state.stove, logs: state.stove.logs + 1 } }),
   },
+  'take-tinder': {
+    label: '拿起桦皮卷',
+    hand: 'empty',
+    blocked: ({ hasTinder }) => hasTinder ? '口袋里已有桦皮卷' : undefined,
+    apply: (state) => ({ ...state, hasTinder: true }),
+  },
+  'take-matches': {
+    label: '拿起火柴盒',
+    hand: 'empty',
+    blocked: ({ hasMatches }) => hasMatches ? '口袋里已有火柴' : undefined,
+    apply: (state) => ({ ...state, hasMatches: true }),
+  },
   'add-tinder': {
     label: '放入引火物',
     hand: 'empty',
-    blocked: ({ stove }) => {
+    blocked: ({ stove, hasTinder }) => {
       if (stove.phase === 'lit') return '炉火已经点着了'
       if (stove.phase === 'primed') return '炉里已有引火物，可以划火柴'
       if (stove.logs === 0) return '先把柴放进炉膛'
+      if (!hasTinder) return '先到入口旁的小桌拿桦皮'
     },
     apply: (state) => ({ ...state, stove: { ...state.stove, phase: 'primed' } }),
   },
   ignite: {
     label: '划火柴点火',
     hand: 'empty',
-    blocked: ({ stove, window }) => {
+    blocked: ({ stove, window, hasMatches }) => {
       if (stove.phase === 'lit') return '炉火已经点着了'
       if (stove.logs === 0) return '先把柴放进炉膛'
       if (stove.phase !== 'primed') return '先放入引火物'
       if (window.openTicks >= STRONG_DRAFT_TICKS) return '风太大，关窗后再点火'
+      if (!hasMatches) return '先到入口旁的小桌拿火柴'
     },
     apply: (state) => ({ ...state, stove: { ...state.stove, phase: 'lit' } }),
   },

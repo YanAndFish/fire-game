@@ -45,7 +45,7 @@ const SPLIT_AND_LOAD = ['chop', 1.5, 'take-wood', 'add-wood'] as const
 
 /** 从进屋开始生火，并按需添至一到三块柴。 */
 export function light(logs: 1 | 2 | 3 = 1): SimulationState {
-  let state = play(createSimulation(), ...SPLIT_AND_LOAD, 'add-tinder', 'ignite')
+  let state = play(createSimulation(), ...SPLIT_AND_LOAD, 'take-tinder', 'take-matches', 'add-tinder', 'ignite')
   for (let i = 1; i < logs; i++) state = play(state, ...SPLIT_AND_LOAD)
   return state
 }

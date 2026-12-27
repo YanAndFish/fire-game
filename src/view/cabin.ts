@@ -26,6 +26,7 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { createSnow, createWindowMist } from '../effects/weather.ts'
 import { fireFrame } from './fire-frame.ts'
 import plan from './cabin.json'
 
@@ -45,9 +46,11 @@ export interface CabinView {
   /** 将相机放到指定的参考位置。 */
   frame(name: CameraName): void
   /** 设置 0 到 1 的火势。 */
-  setFire(strength: number): void
+  setFire(strength: number, draft?: number): void
   /** 设置窗扇的目标开合状态。 */
   setWindow(open: boolean): void
+  /** 设置室温，用于调整窗玻璃的冷暖与雾气。 */
+  setTemperature(roomC: number): void
   /** 按游戏经过的秒数推进炉火和窗扇动画。 */
   update(delta: number): void
   /** 用当前相机绘制一帧。 */
@@ -286,20 +289,29 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   for (const name of ['WetGrounds', 'CoffeeGrounds', 'CoffeeInCup']) model.getObjectByName(name)!.visible = false
   scene.add(model)
   const sash = model.getObjectByName('WindowSash')!
+  const curtain = model.getObjectByName('Curtain')!
   const { fire, coals } = addLighting(scene, renderer)
   const seaTime = new Uniform(0)
   const embers = setSurfaces(model, seaTime)
   const flames = makeFlames(model, texture)
+  const snow = createSnow(scene)
+  const fog = createWindowMist(sash)
+  let snowPixels = 900
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let view = plan.cameras.entry
   let elapsed = 0
   let fireStrength = 0
+  let visibleFire = 0
+  let draft = 0
+  let roomC = 12
+  let mist = 0.29
   let windowAngle = 0
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
     renderer.setSize(width, height, false)
+    snowPixels = height * renderer.getPixelRatio()
     camera.aspect = width / height
     // 窄窗口要同时看见炉膛和左窗，超窄时限制广角畸变。
     const lens = Math.tan(MathUtils.degToRad(view.fov / 2)) * Math.max(1, 1.53 / camera.aspect)
@@ -316,29 +328,46 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   frame('entry')
   return {
     scene, camera, renderer, model, frame,
-    setFire(strength) {
+    setFire(strength, nextDraft = 0) {
       fireStrength = MathUtils.clamp(strength, 0, 1)
+      draft = nextDraft
     },
     setWindow(open) {
       windowAngle = open ? MathUtils.degToRad(65) : 0
     },
+    setTemperature(temperature) {
+      roomC = temperature
+    },
     update(delta) {
-      if (!reducedMotion.matches) elapsed += delta
+      const reduce = reducedMotion.matches
+      if (!reduce) elapsed += delta
       seaTime.value = elapsed
-      const strength = fireFrame(fireStrength, elapsed)
+      visibleFire = reduce ? fireStrength : MathUtils.damp(visibleFire, fireStrength, 10, delta)
+      if (visibleFire < 0.001) visibleFire = 0
+      const strength = fireFrame(visibleFire, elapsed)
       fire.intensity = strength.light * 3.95
       coals.intensity = strength.light * 0.064
       embers.emissiveIntensity = strength.ember * 0.94
-      flames.forEach((layer, i) => {
+      for (let i = 0; i < flames.length; i++) {
+        const layer = flames[i]
         const wave = elapsed * (9 + 0.94 * i) + i * 1.26
-        layer.visible = fireStrength > 0
-        layer.rotation.z = 0.062 * Math.sin(wave)
-        // 只拉伸炉床上方的火苗，让焰根始终贴住余烬。
-        layer.scale.y = (0.43 + 0.57 * fireStrength) * (0.98 + 0.084 * Math.sin(wave * 1.33))
-        layer.position.y = 0.327 * layer.scale.y - 0.021
-        layer.material.opacity = strength.flame * (1 - i * 0.18)
-      })
-      sash.rotation.y = reducedMotion.matches ? windowAngle : MathUtils.damp(sash.rotation.y, windowAngle, 9, delta)
+        const height = (0.43 + 0.57 * visibleFire) * (0.98 + 0.084 * Math.sin(wave * 1.33))
+        const bend = draft * (0.20 + 0.31 * (1 - visibleFire))
+        layer.visible = visibleFire > 0
+        layer.rotation.z = -bend + 0.062 * Math.sin(wave)
+        layer.scale.y = height
+        layer.position.x = bend * 0.23
+        // 火苗伸缩时，焰根贴着炉床上的余烬。
+        layer.position.y = 0.327 * height - 0.021
+        layer.material.opacity = strength.flame * (1 - i * 0.18) * (1 - bend * 0.4)
+      }
+      sash.rotation.y = reduce ? windowAngle : MathUtils.damp(sash.rotation.y, windowAngle, 9, delta)
+      curtain.rotation.x = reduce ? 0 : (0.018 + draft * 0.12) * Math.sin(elapsed * (1.5 + draft))
+      snow(elapsed, snowPixels)
+      const warmth = MathUtils.clamp((roomC - 12) / 16, 0, 1)
+      const targetMist = windowAngle > 0 ? 0.06 : 0.31 + warmth * 0.21
+      mist = reduce ? targetMist : MathUtils.damp(mist, targetMist, 1.6, delta)
+      fog(mist, warmth)
     },
     render() {
       renderer.render(scene, camera)
