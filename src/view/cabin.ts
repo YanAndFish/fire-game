@@ -51,6 +51,8 @@ export interface CabinView {
   setWindow(open: boolean): void
   /** 设置室温，用于调整窗玻璃的冷暖与雾气。 */
   setTemperature(roomC: number): void
+  /** 降低或恢复绘制分辨率。相机视野和操作位置保持在屏幕原处。 */
+  setLowQuality(enabled: boolean): void
   /** 按游戏经过的秒数推进炉火和窗扇动画。 */
   update(delta: number): void
   /** 用当前相机绘制一帧。 */
@@ -276,7 +278,6 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = AgXToneMapping
   renderer.toneMappingExposure = 1.09
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   const scene = new Scene()
   scene.background = new Color('#08132e')
   const camera = new PerspectiveCamera(54, 1, 0.028, 240)
@@ -297,6 +298,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   const snow = createSnow(scene)
   const fog = createWindowMist(sash)
   let snowPixels = 900
+  let lowQuality = false
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let view = plan.cameras.entry
   let elapsed = 0
@@ -310,7 +312,8 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
-    renderer.setSize(width, height, false)
+    const pixelRatio = Math.min(window.devicePixelRatio, 1.5) * (lowQuality ? 0.7 : 1)
+    renderer.setDrawingBufferSize(width, height, pixelRatio)
     snowPixels = height * renderer.getPixelRatio()
     camera.aspect = width / height
     // 窄窗口要同时看见炉膛和左窗，超窄时限制广角畸变。
@@ -337,6 +340,10 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
     },
     setTemperature(temperature) {
       roomC = temperature
+    },
+    setLowQuality(enabled) {
+      lowQuality = enabled
+      resize()
     },
     update(delta) {
       const reduce = reducedMotion.matches

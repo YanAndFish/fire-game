@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import plan from '../../src/view/cabin.json' with { type: 'json' }
@@ -37,7 +39,9 @@ async function installClock(page) {
 function createPlayer(page) {
   let [x, y, z] = plan.cameras.entry.position
   let yaw = 0
-  let pitch = Math.atan2(1.31 - y, 5.52)
+  const target = plan.cameras.entry.target
+  let pitch = Math.atan2(target[1] - y, z - target[2])
+  let standingPosition
   const tick = (seconds) => page.evaluate(ms => window.advanceTestClock(ms), seconds * 1000)
 
   async function hold(key, seconds) {
@@ -89,6 +93,7 @@ function createPlayer(page) {
   }
 
   function useSeatCamera() {
+    standingPosition = { x, y, z }
     const { position: [seatX, seatY, seatZ], target } = plan.cameras.seat
     x = seatX
     y = seatY
@@ -97,19 +102,24 @@ function createPlayer(page) {
     pitch = Math.atan2(target[1] - y, Math.hypot(x - target[0], z - target[2]))
   }
 
-  return { tick, hold, walk, interact, useSeatCamera }
+  function restoreStandingPosition() {
+    x = standingPosition.x
+    y = standingPosition.y
+    z = standingPosition.z
+  }
+
+  return { tick, hold, look, walk, interact, useSeatCamera, restoreStandingPosition }
 }
 
-/** 从入口完成一杯手冲，再坐下开关窗、喝咖啡和起身。 */
-async function brewAndSit(page) {
-  const { tick, hold, walk, interact, useSeatCamera } = createPlayer(page)
+/** 从入口生火，并在同一局冲两杯咖啡。第一杯坐下后可以开关窗。 */
+async function brewAndSit(page, player, screenshot) {
+  const { tick, hold, look, walk, interact, useSeatCamera, restoreStandingPosition } = player
   const chop = [1.04, 1.46]
   const stove = [1.04, -0.17]
   const passage = [1.04, -1.04]
   const counter = [-1.78, -1.04]
   const sink = [-1.78, 0.30]
 
-  await tick(0.12)
   await walk([0, 1.46], chop)
   await interact('Tinder', '桦皮')
   await interact('Matches', '火柴')
@@ -122,45 +132,95 @@ async function brewAndSit(page) {
   }
   await interact('StoveInteraction', '引火物', 0.35)
   await interact('StoveInteraction', '划火柴', 1.7)
+  await screenshot('fire')
 
-  await walk(passage, counter, sink)
-  await interact('Sink', '装水', 0.48)
-  await walk(counter, passage, stove)
-  await interact('StoveTop', '放上炉顶', 1)
-  await walk(passage, counter)
-  await interact('Beans', '豆')
-  await interact('Grinder', '研磨', 6.4)
-  await interact('Dripper', '滤纸', 0.7)
-  await interact('Dripper', '咖啡粉', 0.75)
-  await tick(35)
-  await walk(passage, stove)
-  await interact('StoveTop', '提起水壶', 0.8)
-  await walk(passage, counter, [-2.13, -0.82])
-  await interact('Dripper', '闷蒸', 0.44)
-  await tick(12)
-  await interact('Dripper', '注水', 4)
-  await interact('Dripper', '注水', 7)
-  await interact('KettleRest', '把水壶放', 0.7)
-  await interact('CupRest', '拿起咖啡', 0.85, [-2.675, 0.990, -0.64])
+  for (const cup of [1, 2]) {
+    if (cup === 1) await walk(passage)
+    await walk(counter)
+    if (cup === 2) await interact('KettleRest', '从手冲台提起水壶', 0.7)
+    await walk(sink)
+    await interact('Sink', '给水壶装水', 0.48)
+    await walk(counter, passage, stove)
+    await interact('StoveTop', '把水壶放上炉顶', 1)
+    await walk(passage, counter)
+    await interact('Beans', '取一份咖啡豆')
+    await interact('Grinder', '按住研磨', 6.4)
+    await interact('Dripper', '把滤纸放入滤杯', 0.7)
+    await interact('Dripper', '把咖啡粉倒入滤杯', 0.75)
+    await tick(cup === 1 ? 35 : 45)
+    await walk(passage, stove)
+    await interact('StoveTop', '从炉顶提起水壶', 0.8)
+    await walk(passage, counter, [-2.13, -0.82])
+    await interact('Dripper', '注入少量热水闷蒸', 0.44)
+    if (cup === 1) await screenshot('bloom')
+    await tick(12)
+    await interact('Dripper', '按住继续注水', 4)
+    await interact('Dripper', '按住继续注水', 7)
+    await interact('KettleRest', '把水壶放在手冲台', 0.7)
+    const [cupX, cupY, cupZ] = plan.anchors.CupRest
+    await interact('CupRest', '拿起咖啡', 0.85, [cupX + 0.065, cupY + 0.060, cupZ])
 
-  await walk(counter, [-0.38, -1.04])
-  await interact('Seat', '坐在窗边', 2)
-  assert.ok(await page.locator('#drink').isVisible(), '端着咖啡入座后可以喝咖啡')
-  useSeatCamera()
-  const angle = 65 * Math.PI / 180
-  const openHandle = [
-    -2.75 + 1.1 * Math.cos(angle) + 0.138 * Math.sin(angle),
-    1.414,
-    -2.947 - 1.1 * Math.sin(angle) + 0.138 * Math.cos(angle),
-  ]
-  await interact('WindowInteraction', '开窗', 1.18)
-  await interact('WindowInteraction', '关窗', 0.95, openHandle)
-  await hold('KeyF', 1.2)
-  assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
-  assert.ok(await page.locator('#stand').isVisible(), '喝完后仍可起身')
-  await hold('Space', 0.4)
-  assert.ok(!await page.locator('#stand').isVisible(), '起身后收起坐姿操作')
-  return tick
+    await walk(counter, [-0.38, -1.04])
+    await interact('Seat', '坐在窗边', 2)
+    assert.ok(await page.locator('#drink').isVisible(), `第 ${cup} 杯入座后可以喝咖啡`)
+    useSeatCamera()
+
+    if (cup === 1) {
+      await screenshot('seat')
+      const angle = 65 * Math.PI / 180
+      const openHandle = [
+        -2.75 + 1.1 * Math.cos(angle) + 0.138 * Math.sin(angle),
+        1.414,
+        -2.947 - 1.1 * Math.sin(angle) + 0.138 * Math.cos(angle),
+      ]
+      await interact('WindowInteraction', '开窗', 1.18)
+      await interact('WindowInteraction', '关窗', 0.95, openHandle)
+      await look(-0.37, -0.13)
+      await tick(0.5)
+      await screenshot('coast')
+      await tick(180)
+      assert.ok(await page.locator('#drink').isVisible(), '坐满三分钟后还能喝咖啡')
+    }
+
+    await hold('KeyF', 1.2)
+    assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
+    assert.ok(await page.locator('#stand').isVisible(), '喝完后可以起身')
+    await hold('Space', 0.4)
+    assert.ok(!await page.locator('#stand').isVisible(), '起身后收起坐姿操作')
+    restoreStandingPosition()
+    console.log(`第 ${cup} 杯已经喝完并起身`)
+  }
+}
+
+/** 在帮助里切换画质，并从 Canvas 核对绘制分辨率和显示尺寸。 */
+async function checkQuality(page, tick, screenshot) {
+  const canvas = page.locator('#cabin')
+  const size = () => canvas.evaluate(element => ({
+    width: element.width,
+    height: element.height,
+    clientWidth: element.clientWidth,
+    clientHeight: element.clientHeight,
+  }))
+  const original = await size()
+  const quality = page.getByRole('button', { name: '低画质' })
+  await page.keyboard.press('KeyH')
+  assert.equal(await quality.getAttribute('aria-pressed'), 'false')
+  await quality.press('Enter')
+  assert.equal(await quality.getAttribute('aria-pressed'), 'true')
+  const low = await size()
+  assert.equal(low.width, Math.floor(original.width * 0.7))
+  assert.equal(low.height, Math.floor(original.height * 0.7))
+  assert.equal(low.clientWidth, original.clientWidth)
+  assert.equal(low.clientHeight, original.clientHeight)
+  await page.keyboard.press('KeyH')
+  await tick(0.05)
+  await screenshot('entry-low')
+  await page.keyboard.press('KeyH')
+  await quality.press('Enter')
+  assert.equal(await quality.getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(await size(), original)
+  await page.keyboard.press('KeyH')
+  await tick(0.05)
 }
 
 /** 等待音频输出跟上静音和暂停操作。 */
@@ -196,6 +256,11 @@ async function run() {
     })
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
     page.setDefaultTimeout(15000)
+    const output = process.env.CABIN_SCREENSHOTS
+    if (output) await mkdir(output, { recursive: true })
+    const screenshot = async (name) => output && page.screenshot({
+      path: join(output, name + '.jpg'), type: 'jpeg', quality: 95,
+    })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => {
@@ -211,12 +276,17 @@ async function run() {
       await page.waitForFunction(count => window.readTestAudio().files.length >= count,
         expectedSounds.length, { polling: 50 })
       await page.keyboard.press('KeyH')
-      const tick = await brewAndSit(page)
-      await checkAudio(page, tick)
+      const player = createPlayer(page)
+      await player.tick(0.12)
+      await screenshot('entry')
+      await checkQuality(page, player.tick, screenshot)
+      await brewAndSit(page, player, screenshot)
+      await checkAudio(page, player.tick)
       assert.deepEqual(errors, [])
-      console.log('完成手冲、坐下开关窗、喝完起身。14 种音效均播放，静音和暂停可恢复。')
+      console.log('同一局完成两杯手冲，已检查画质、14 种音效、静音和暂停。')
     } catch (error) {
       if (errors.length) console.error(errors)
+      await screenshot('failed').catch(() => {})
       throw error
     }
   } finally {
