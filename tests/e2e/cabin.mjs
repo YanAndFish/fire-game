@@ -271,6 +271,21 @@ async function checkAudio(page, tick) {
   await page.waitForFunction(() => window.readTestAudio().state === 'running', undefined, { polling: 50 })
 }
 
+/** 第一次开启声音时，音频等到退出暂停才开始播放。 */
+async function checkPausedAudioStartup(page) {
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#paused').isVisible())
+  await page.keyboard.press('KeyH')
+  await page.waitForFunction(count => window.readTestAudio().files.length >= count,
+    expectedSounds.length, { polling: 50 })
+  const audio = await page.evaluate(() => window.readTestAudio())
+  assert.equal(audio.state, 'suspended', '暂停时第一次开启音频会挂起播放')
+  assert.deepEqual(audio.starts, [])
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => window.readTestAudio().state === 'running', undefined, { polling: 50 })
+  await page.keyboard.press('KeyH')
+}
+
 /** 在随机的本地端口启动生产预览并运行完整回放。 */
 async function run() {
   const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
@@ -304,10 +319,7 @@ async function run() {
       await page.goto(`http://127.0.0.1:${port}/`)
       await page.locator('#hud').waitFor({ state: 'visible' })
       assert.match(await page.locator('#intro').innerText(), /向右转找劈柴墩/)
-      await page.keyboard.press('KeyH')
-      await page.waitForFunction(count => window.readTestAudio().files.length >= count,
-        expectedSounds.length, { polling: 50 })
-      await page.keyboard.press('KeyH')
+      await checkPausedAudioStartup(page)
       const player = createPlayer(page)
       await player.tick(0.12)
       await screenshot('entry')
