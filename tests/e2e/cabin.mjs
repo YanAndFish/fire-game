@@ -135,6 +135,8 @@ async function checkBlur(page, player) {
 /** 从入口生火，并在同一局冲两杯咖啡。第一杯坐下后可以开关窗。 */
 async function brewAndSit(page, player, screenshot) {
   const { tick, hold, look, walk, interact, useSeatCamera, restoreStandingPosition } = player
+  const help = page.locator('#help')
+  const quality = page.locator('#low-quality')
   const chop = [1.04, 1.46]
   const stove = [1.04, -0.17]
   const passage = [1.04, -1.04]
@@ -191,6 +193,7 @@ async function brewAndSit(page, player, screenshot) {
     if (cup === 1) {
       await screenshot('seat')
       await interact('SideTable', '把咖啡放在边桌', 0.6)
+      await screenshot('side-table-detail')
       await look(-0.55, -0.27)
       await tick(0.3)
       await screenshot('side-table')
@@ -213,8 +216,19 @@ async function brewAndSit(page, player, screenshot) {
     await hold('KeyF', 1.2)
     assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
     assert.ok(await page.locator('#stand').isVisible(), '喝完后可以起身')
+
+    await page.keyboard.press('KeyH')
+    await quality.click()
+    assert.equal(await quality.getAttribute('aria-pressed'), 'true')
+    await quality.press('Space')
+    assert.equal(await quality.getAttribute('aria-pressed'), 'false', '帮助打开时空格可激活已聚焦的按钮')
+    assert.ok(await page.locator('#stand').isVisible())
+    if (cup === 1) await page.keyboard.press('KeyH')
+    else await help.click()
     await hold('Space', 0.4)
-    assert.ok(!await page.locator('#stand').isVisible(), '起身后收起坐姿操作')
+    assert.equal(await help.getAttribute('aria-expanded'), 'false', '收起帮助后按空格不会重新打开帮助')
+    assert.equal(await quality.getAttribute('aria-pressed'), 'false', '收起帮助后按空格不会切换画质')
+    assert.ok(!await page.locator('#stand').isVisible(), '收起帮助后按空格起身')
     restoreStandingPosition()
     console.log(`第 ${cup} 杯已经喝完并起身`)
   }

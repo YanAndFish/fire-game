@@ -49,9 +49,13 @@ export function createCabinHud() {
     show() {
       root.hidden = false
     },
-    /** 切换可收起的下一步建议。 */
+    /** 切换帮助面板。收起时把焦点从帮助按钮和面板移回游戏。 */
     toggleHelp() {
       helpOpen = !helpOpen
+      const focused = document.activeElement
+      if (!helpOpen && focused instanceof HTMLElement && (focused === help || tips.contains(focused))) {
+        focused.blur()
+      }
       tips.hidden = !helpOpen
       help.setAttribute('aria-expanded', String(helpOpen))
     },
