@@ -15,6 +15,8 @@ export interface AimTarget {
   readonly normal?: Vector3
   /** 目标所在家具的碰撞体名称。家具本身可以包住操作点。 */
   readonly host?: string
+  /** 在简化碰撞盒之外检查真实遮挡。省略时只检查碰撞盒。 */
+  readonly isObscured?: (sight: Ray, distance: number) => boolean
 }
 
 /** 创建可复用的瞄准查询，返回正对射线且可以到达的目标。 */
@@ -46,7 +48,7 @@ export function createAimPicker(colliders: readonly CabinCollider[]) {
         const intersection = sight.intersectBox(bounds, hit)
         return intersection !== null && intersection.distanceToSquared(ray.origin) < distance ** 2 - 1e-6
       })
-      if (obscured) continue
+      if (obscured || target.isObscured?.(sight, distance)) continue
       closest = target
       bestAngle = angle
     }

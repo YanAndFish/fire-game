@@ -23,7 +23,8 @@ export const hearthActions = {
   Chop: () => 'chop',
   Logs: ({ wood }) => wood === 'carried' ? 'return-wood' : 'take-wood',
   StoveInteraction: ({ wood, stove }) => {
-    if (wood === 'carried' || stove.logs === 0 || stove.phase === 'lit') return 'add-wood'
+    if (wood === 'carried' || stove.logs === 0) return 'add-wood'
+    if (stove.phase === 'lit') return null
     return stove.phase === 'primed' ? 'ignite' : 'add-tinder'
   },
   Tinder: () => 'take-tinder',

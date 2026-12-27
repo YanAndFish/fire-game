@@ -15,8 +15,8 @@ interface ControlHandlers {
   readonly isPaused: () => boolean
   /** 应用鼠标或拖动产生的视角变化，参数为像素数。 */
   readonly look: (dx: number, dy: number) => void
-  /** 尝试操作准星或指针所指向的物品，返回是否有对应的目标。 */
-  readonly press: (source: 'keyboard' | 'pointer', point: PointerPoint | null, onlyHold?: boolean) => boolean
+  /** 尝试操作准星或指针下的物品。拖动模式下，短按可等到松手才触发。 */
+  readonly press: (source: 'keyboard' | 'pointer', point: PointerPoint | null, deferTap?: boolean) => boolean
   /** 松手时取消对应输入的按住操作。 */
   readonly release: (source: 'keyboard' | 'pointer') => void
   /** 由 Esc 或菜单切换暂停。 */

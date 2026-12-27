@@ -57,6 +57,7 @@ export function startCabinGame(
   const coordinates = new Vector2()
   const visible: ActionTarget[] = []
   const pick = createAimPicker(colliders)
+  let pendingTap: ActionSelection | null = null
   let pausedByUser = false
   let hidden = document.hidden
   let last = performance.now()
@@ -94,6 +95,11 @@ export function startCabinGame(
     return target && action ? { target: target.id, action } : null
   }
 
+  /** 短按在松手前必须始终对着同一个可用动作。 */
+  function isPendingTap(selection: ActionSelection | null) {
+    return selection !== null && pendingTap?.target === selection.target && pendingTap.action === selection.action
+  }
+
   /** 暂停模拟和声音，同时清空已经开始的移动与按住操作。 */
   function syncPause() {
     const paused = pausedByUser || hidden
@@ -113,13 +119,20 @@ export function startCabinGame(
   const controls = createPlayerControls(canvas, {
     isPaused: () => session.state.paused,
     look: player.look,
-    press(input, point, onlyHold) {
+    press(input, point, deferTap) {
       const selection = select(aim(point))
-      if (!selection || (onlyHold && !canHold(session.state, selection))) return false
+      if (deferTap && !canHold(session.state, selection)) {
+        pendingTap = selection
+        return false
+      }
+      if (!selection || (!deferTap && point && !isPendingTap(selection))) return false
       session.press(selection, input)
       return true
     },
-    release: session.release,
+    release(input) {
+      if (input === 'pointer') pendingTap = null
+      session.release(input)
+    },
     togglePause,
     pause() {
       pausedByUser = true
@@ -167,6 +180,7 @@ export function startCabinGame(
       const point = controls.pointerPoint
       const pointer = point ? aim(point) : center
       const pointerSelection = select(pointer)
+      if (pendingTap && !isPendingTap(pointerSelection)) pendingTap = null
       const pointIsActive = session.holdingInput === 'pointer' || (!session.holdingInput && !center && pointer !== null)
       session.advance(delta, session.holdingInput === 'pointer' ? pointerSelection : centerSelection)
 
@@ -174,7 +188,13 @@ export function startCabinGame(
       const feedback = getCabinFeedback(state)
       const target = pointIsActive ? pointer : center
       const selection = select(target)
-      const hint = selection ? getActionHint(state, selection.action) : null
+      let hint = selection ? getActionHint(state, selection.action) : null
+      if (!hint && target?.id === 'StoveInteraction' && state.stove.phase === 'lit') {
+        const message = feedback.comfort === 'hot' && !state.window.open
+          ? '屋里偏热。可开窗降温。'
+          : `炉里有 ${state.stove.logs} 块柴`
+        hint = { enabled: false, mode: 'press', message }
+      }
       hud.update(state.roomC, feedback, hint, !pointIsActive, controls.locked, !!centerSelection, performance.now())
       if (hud.helpOpen) hud.setSuggestion(extension?.suggestion?.(state) ?? hearthSuggestion(state), controls.locked)
 
@@ -190,7 +210,8 @@ export function startCabinGame(
       const windowDistance = view.camera.position.distanceTo(windowSource)
       const cold = feedback.comfort === 'cold' ? 0.022 : 0
       audio.setLoop('wind', 0.032 + cold + 0.37 * feedback.draftStrength / (1 + windowDistance * 0.18))
-      audio.setLoop('hearth', fireStrength * 0.42 / (1 + fireDistance * 0.64))
+      const hearthVolume = feedback.comfort === 'hot' ? 0.56 : 0.42
+      audio.setLoop('hearth', fireStrength * hearthVolume / (1 + fireDistance * 0.64))
     }
     view.render()
   })

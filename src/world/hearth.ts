@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Raycaster, Vector3, type Intersection } from 'three'
 import type { SimulationState } from '../simulation/index.ts'
 import plan from '../view/cabin.json'
 import type { CabinView } from '../view/cabin.ts'
@@ -22,12 +22,26 @@ export function actionTarget(
 export function createHearthTargets({ model }: CabinView) {
   const sash = model.getObjectByName('WindowSash')!
   const stove = model.getObjectByName('Stove')!
+  const woodenWalls = model.getObjectByName('Cabin_Pine')!
+  const windowSight = new Raycaster()
+  const hits: Intersection[] = []
+  /** 前墙的碰撞盒用于行走。看向窗扇时用实际木墙检查窗洞。 */
+  const isObscured: NonNullable<ActionTarget['isObscured']> = (sight, distance) => {
+    windowSight.ray.copy(sight)
+    windowSight.far = distance
+    hits.length = 0
+    return windowSight.intersectObject(woodenWalls, false, hits).length > 0
+  }
   const handleLocal = new Vector3(1.1, 0.693, 0.138)
-  const handle = actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.23, 'FrontWall')
+  const handle: ActionTarget = {
+    ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.23, 'FrontWall'),
+    isObscured,
+  }
   const frameLocal = new Vector3(0.30, 0.68, 0.065)
   const frame: ActionTarget = {
     ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.28, 'FrontWall'),
     id: 'OpenWindowFrame',
+    isObscured,
     visible: ({ window }) => window.open,
   }
   const front = new Vector3(0, 0, 1).transformDirection(stove.matrixWorld)
@@ -60,7 +74,6 @@ export function hearthSuggestion({ wood, stove, window, roomC, hasTinder, hasMat
   if (wood === 'carried') {
     return stove.logs === 3 ? '炉里已有三块柴。可把手里的柴放回木墩旁。' : '去右侧炉门前，按 E 把柴放进去。'
   }
-  if (wood === 'split') return '低头对准木墩旁的劈柴，按 E 拿起。'
   if (stove.phase !== 'lit' && stove.logs > 0) {
     if (window.open) return '先去左边的小窗关窗，再回炉边点火。'
     if (stove.phase === 'out' && !hasTinder) return '回入口旁的小桌，按 E 拿起桦皮卷。旁边是红色火柴盒。'
@@ -69,6 +82,10 @@ export function hearthSuggestion({ wood, stove, window, roomC, hasTinder, hasMat
       ? '对准炉门，按 E 划火柴。'
       : '对准炉门，按 E 放入桦皮引火。'
   }
+  if (stove.logs === 3) return window.open
+    ? '开窗正在降温。感觉合适时可以关窗。'
+    : '炉里已有三块柴。等烧完一块，再添柴。'
+  if (wood === 'split') return '低头对准木墩旁的劈柴，按 E 拿起。'
   if (window.open && (roomC < 24 || stove.logs <= 1)) return '去左边的小窗关窗，留住屋内的暖气。'
   if (stove.logs < 2) return '去入口右侧的劈柴台，对准木墩上的圆木，按住 E。'
   if (window.open) return '开窗正在降温。感觉合适时可以关窗。'
