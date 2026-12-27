@@ -81,11 +81,14 @@ function createPlayer(page) {
     }
   }
 
-  async function interact(name, expected, seconds = 0.12, point = plan.anchors[name]) {
-    const [targetX, targetY, targetZ] = point
+  async function aim([targetX, targetY, targetZ]) {
     const distance = Math.hypot(targetX - x, targetZ - z)
     await look(Math.atan2(x - targetX, z - targetZ), Math.atan2(targetY - y, distance))
     await tick(0.18)
+  }
+
+  async function interact(name, expected, seconds = 0.12, point = plan.anchors[name]) {
+    await aim(point)
     const hint = await page.locator('#action-text').innerText()
     assert.ok(await page.locator('#action').isVisible() && hint.includes(expected),
       `${name} 应显示“${expected}”，看到“${hint}”`)
@@ -102,13 +105,31 @@ function createPlayer(page) {
     pitch = Math.atan2(target[1] - y, Math.hypot(x - target[0], z - target[2]))
   }
 
+  /** 起身后恢复站姿坐标，沿用坐着时最后的朝向。 */
   function restoreStandingPosition() {
     x = standingPosition.x
     y = standingPosition.y
     z = standingPosition.z
   }
 
-  return { tick, hold, look, walk, interact, useSeatCamera, restoreStandingPosition }
+  return { tick, hold, look, walk, aim, interact, useSeatCamera, restoreStandingPosition }
+}
+
+/** 按住斧头时模拟浏览器失焦，确认旧输入已松开。 */
+async function checkBlur(page, player) {
+  const progress = page.locator('#action-progress')
+  await player.aim(plan.anchors.Chop)
+  await page.keyboard.down('KeyE')
+  try {
+    await player.tick(0.45)
+    assert.ok(await progress.isVisible(), '按住 E 时显示劈柴进度')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await player.tick(1.5)
+    assert.ok(!await progress.isVisible(), '失焦后收起劈柴进度')
+    assert.match(await page.locator('#action-text').innerText(), /劈柴/)
+  } finally {
+    await page.keyboard.up('KeyE')
+  }
 }
 
 /** 从入口生火，并在同一局冲两杯咖啡。第一杯坐下后可以开关窗。 */
@@ -125,7 +146,9 @@ async function brewAndSit(page, player, screenshot) {
   await interact('Matches', '火柴')
   for (let i = 0; i < 2; i++) {
     await walk(chop)
+    if (i === 0) await checkBlur(page, player)
     await interact('Chop', '劈柴', 1.65)
+    assert.ok(!await page.locator('#intro').isVisible(), '劈好木柴后收起入口提示')
     await interact('Logs', '拿起劈好')
     await walk(stove)
     await interact('StoveInteraction', '放进炉膛', 0.55)
@@ -167,6 +190,11 @@ async function brewAndSit(page, player, screenshot) {
 
     if (cup === 1) {
       await screenshot('seat')
+      await interact('SideTable', '把咖啡放在边桌', 0.6)
+      await look(-0.55, -0.27)
+      await tick(0.3)
+      await screenshot('side-table')
+      await interact('SideTable', '从边桌拿起咖啡', 0.6)
       const angle = 65 * Math.PI / 180
       const openHandle = [
         -2.75 + 1.1 * Math.cos(angle) + 0.138 * Math.sin(angle),
@@ -267,11 +295,15 @@ async function run() {
       if (message.type() === 'error') errors.push(message.text())
     })
     page.on('requestfailed', request => errors.push(request.url()))
+    page.on('response', response => {
+      if (response.status() >= 400) errors.push(`HTTP ${response.status()} ${response.url()}`)
+    })
     try {
       await installClock(page)
       await observeAudio(page)
       await page.goto(`http://127.0.0.1:${port}/`)
       await page.locator('#hud').waitFor({ state: 'visible' })
+      assert.match(await page.locator('#intro').innerText(), /向右转找劈柴墩/)
       await page.keyboard.press('KeyH')
       await page.waitForFunction(count => window.readTestAudio().files.length >= count,
         expectedSounds.length, { polling: 50 })
