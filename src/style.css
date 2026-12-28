@@ -73,7 +73,8 @@ body {
 }
 
 #hud button:hover,
-#hud button[aria-expanded='true'] {
+#hud button[aria-expanded='true'],
+#hud button[aria-pressed='true'] {
   background: #374145f3;
 }
 
@@ -145,6 +146,12 @@ body {
   margin: 0.5rem 0 0.7rem;
   color: #bec8c8;
   font-size: 0.75rem;
+}
+
+.help-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .reticle {

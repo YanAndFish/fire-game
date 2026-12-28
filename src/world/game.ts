@@ -179,6 +179,11 @@ export function startCabinGame(
     audio.unlock()
   })
   hud.lock.addEventListener('click', controls.lockPointer)
+  hud.lowQuality.addEventListener('click', () => {
+    const enabled = hud.lowQuality.getAttribute('aria-pressed') === 'false'
+    view.setLowQuality(enabled)
+    hud.lowQuality.setAttribute('aria-pressed', String(enabled))
+  })
   hud.drink.addEventListener('click', () => seatAction('drink'))
   hud.stand.addEventListener('click', () => seatAction('stand'))
 

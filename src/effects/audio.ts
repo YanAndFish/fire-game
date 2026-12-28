@@ -87,6 +87,7 @@ export function createCabinAudio(directory: string) {
         master = context.createGain()
         master.gain.value = muted ? 0 : 0.78
         master.connect(context.destination)
+        if (paused) void context.suspend().catch(() => {})
         for (const name of downloads.keys()) decode(context, name)
       }
       if (!paused && context.state !== 'running') void context.resume().catch(() => {})

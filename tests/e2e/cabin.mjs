@@ -1,0 +1,359 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+import plan from '../../src/view/cabin.json' with { type: 'json' }
+import { observeAudio } from './audio.mjs'
+
+const expectedSounds = [
+  'beans', 'boil', 'chop', 'cup', 'grind', 'handle', 'hearth', 'match',
+  'pour', 'sip', 'step', 'step2', 'wind', 'wood',
+].map(name => name + '.mp3').sort()
+
+/** 将浏览器帧切成至多 90 毫秒的小步，让移动和等待可以重放。 */
+async function installClock(page) {
+  await page.addInitScript(() => {
+    const pending = new Map()
+    let sequence = 0
+    let time
+    window.requestAnimationFrame = (callback) => {
+      pending.set(++sequence, callback)
+      return sequence
+    }
+    window.cancelAnimationFrame = (id) => pending.delete(id)
+    window.advanceTestClock = (ms) => {
+      time ??= performance.now()
+      const steps = Math.max(1, Math.ceil(ms / 90))
+      for (let i = 0; i < steps; i++) {
+        time += ms / steps
+        const callbacks = [...pending.values()]
+        pending.clear()
+        for (const callback of callbacks) callback(time)
+      }
+    }
+  })
+}
+
+/** 根据场景坐标计算键盘输入，从屏幕上的提示确认瞄准和操作。 */
+function createPlayer(page) {
+  let [x, y, z] = plan.cameras.entry.position
+  let yaw = 0
+  const target = plan.cameras.entry.target
+  let pitch = Math.atan2(target[1] - y, z - target[2])
+  let standingPosition
+  const tick = (seconds) => page.evaluate(ms => window.advanceTestClock(ms), seconds * 1000)
+
+  async function hold(key, seconds) {
+    await page.keyboard.down(key)
+    try {
+      await tick(seconds)
+    } finally {
+      await page.keyboard.up(key)
+    }
+  }
+
+  async function look(nextYaw, nextPitch) {
+    const delta = nextYaw - yaw
+    const horizontal = Math.atan2(Math.sin(delta), Math.cos(delta))
+    const vertical = nextPitch - pitch
+    if (Math.abs(horizontal) > 1e-6) {
+      await hold(horizontal < 0 ? 'ArrowRight' : 'ArrowLeft', Math.abs(horizontal) / 1.47)
+    }
+    if (Math.abs(vertical) > 1e-6) {
+      await hold(vertical < 0 ? 'ArrowDown' : 'ArrowUp', Math.abs(vertical) / 1.14)
+    }
+    yaw = nextYaw
+    pitch = nextPitch
+  }
+
+  async function walk(...waypoints) {
+    for (const [nextX, nextZ] of waypoints) {
+      await look(0, 0)
+      if (Math.abs(nextX - x) > 1e-6) {
+        await hold(nextX > x ? 'KeyD' : 'KeyA', Math.abs(nextX - x) / 1.72)
+      }
+      if (Math.abs(nextZ - z) > 1e-6) {
+        await hold(nextZ > z ? 'KeyS' : 'KeyW', Math.abs(nextZ - z) / 1.72)
+      }
+      x = nextX
+      z = nextZ
+    }
+  }
+
+  async function aim([targetX, targetY, targetZ]) {
+    const distance = Math.hypot(targetX - x, targetZ - z)
+    await look(Math.atan2(x - targetX, z - targetZ), Math.atan2(targetY - y, distance))
+    await tick(0.18)
+  }
+
+  async function interact(name, expected, seconds = 0.12, point = plan.anchors[name]) {
+    await aim(point)
+    const hint = await page.locator('#action-text').innerText()
+    assert.ok(await page.locator('#action').isVisible() && hint.includes(expected),
+      `${name} 应显示“${expected}”，看到“${hint}”`)
+    await hold('KeyE', seconds)
+  }
+
+  function useSeatCamera() {
+    standingPosition = { x, y, z }
+    const { position: [seatX, seatY, seatZ], target } = plan.cameras.seat
+    x = seatX
+    y = seatY
+    z = seatZ
+    yaw = Math.atan2(x - target[0], z - target[2])
+    pitch = Math.atan2(target[1] - y, Math.hypot(x - target[0], z - target[2]))
+  }
+
+  /** 起身后恢复站姿坐标，沿用坐着时最后的朝向。 */
+  function restoreStandingPosition() {
+    x = standingPosition.x
+    y = standingPosition.y
+    z = standingPosition.z
+  }
+
+  return { tick, hold, look, walk, aim, interact, useSeatCamera, restoreStandingPosition }
+}
+
+/** 按住斧头时模拟浏览器失焦，确认旧输入已松开。 */
+async function checkBlur(page, player) {
+  const progress = page.locator('#action-progress')
+  await player.aim(plan.anchors.Chop)
+  await page.keyboard.down('KeyE')
+  try {
+    await player.tick(0.45)
+    assert.ok(await progress.isVisible(), '按住 E 时显示劈柴进度')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await player.tick(1.5)
+    assert.ok(!await progress.isVisible(), '失焦后收起劈柴进度')
+    assert.match(await page.locator('#action-text').innerText(), /劈柴/)
+  } finally {
+    await page.keyboard.up('KeyE')
+  }
+}
+
+/** 从入口生火，并在同一局冲两杯咖啡。第一杯坐下后可以开关窗。 */
+async function brewAndSit(page, player, screenshot) {
+  const { tick, hold, look, walk, interact, useSeatCamera, restoreStandingPosition } = player
+  const help = page.locator('#help')
+  const quality = page.locator('#low-quality')
+  const chop = [1.04, 1.46]
+  const stove = [1.04, -0.17]
+  const passage = [1.04, -1.04]
+  const counter = [-1.78, -1.04]
+  const sink = [-1.78, 0.30]
+
+  await walk([0, 1.46], chop)
+  await interact('Tinder', '桦皮')
+  await interact('Matches', '火柴')
+  for (let i = 0; i < 2; i++) {
+    await walk(chop)
+    if (i === 0) await checkBlur(page, player)
+    await interact('Chop', '劈柴', 1.65)
+    assert.ok(!await page.locator('#intro').isVisible(), '劈好木柴后收起入口提示')
+    await interact('Logs', '拿起劈好')
+    await walk(stove)
+    await interact('StoveInteraction', '放进炉膛', 0.55)
+  }
+  await interact('StoveInteraction', '引火物', 0.35)
+  await interact('StoveInteraction', '划火柴', 1.7)
+  await screenshot('fire')
+
+  for (const cup of [1, 2]) {
+    if (cup === 1) await walk(passage)
+    await walk(counter)
+    if (cup === 2) await interact('KettleRest', '从手冲台提起水壶', 0.7)
+    await walk(sink)
+    await interact('Sink', '给水壶装水', 0.48)
+    await walk(counter, passage, stove)
+    await interact('StoveTop', '把水壶放上炉顶', 1)
+    await walk(passage, counter)
+    await interact('Beans', '取一份咖啡豆')
+    await interact('Grinder', '按住研磨', 6.4)
+    await interact('Dripper', '把滤纸放入滤杯', 0.7)
+    await interact('Dripper', '把咖啡粉倒入滤杯', 0.75)
+    await tick(cup === 1 ? 35 : 45)
+    await walk(passage, stove)
+    await interact('StoveTop', '从炉顶提起水壶', 0.8)
+    await walk(passage, counter, [-2.13, -0.82])
+    await interact('Dripper', '注入少量热水闷蒸', 0.44)
+    if (cup === 1) await screenshot('bloom')
+    await tick(12)
+    await interact('Dripper', '按住继续注水', 4)
+    await interact('Dripper', '按住继续注水', 7)
+    await interact('KettleRest', '把水壶放在手冲台', 0.7)
+    const [cupX, cupY, cupZ] = plan.anchors.CupRest
+    await interact('CupRest', '拿起咖啡', 0.85, [cupX + 0.065, cupY + 0.060, cupZ])
+
+    await walk(counter, [-0.38, -1.04])
+    await interact('Seat', '坐在窗边', 2)
+    assert.ok(await page.locator('#drink').isVisible(), `第 ${cup} 杯入座后可以喝咖啡`)
+    useSeatCamera()
+
+    if (cup === 1) {
+      await screenshot('seat')
+      await interact('SideTable', '把咖啡放在边桌', 0.6)
+      await screenshot('side-table-detail')
+      await look(-0.55, -0.27)
+      await tick(0.3)
+      await screenshot('side-table')
+      await interact('SideTable', '从边桌拿起咖啡', 0.6)
+      const angle = 65 * Math.PI / 180
+      const openHandle = [
+        -2.75 + 1.1 * Math.cos(angle) + 0.138 * Math.sin(angle),
+        1.414,
+        -2.947 - 1.1 * Math.sin(angle) + 0.138 * Math.cos(angle),
+      ]
+      await interact('WindowInteraction', '开窗', 1.18)
+      await interact('WindowInteraction', '关窗', 0.95, openHandle)
+      await look(-0.37, -0.13)
+      await tick(0.5)
+      await screenshot('coast')
+      await tick(180)
+      assert.ok(await page.locator('#drink').isVisible(), '坐满三分钟后还能喝咖啡')
+    }
+
+    await hold('KeyF', 1.2)
+    assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
+    assert.ok(await page.locator('#stand').isVisible(), '喝完后可以起身')
+
+    await page.keyboard.press('KeyH')
+    await quality.click()
+    assert.equal(await quality.getAttribute('aria-pressed'), 'true')
+    await quality.press('Space')
+    assert.equal(await quality.getAttribute('aria-pressed'), 'false', '帮助打开时空格可激活已聚焦的按钮')
+    assert.ok(await page.locator('#stand').isVisible())
+    if (cup === 1) await page.keyboard.press('KeyH')
+    else await help.click()
+    await hold('Space', 0.4)
+    assert.equal(await help.getAttribute('aria-expanded'), 'false', '收起帮助后按空格不会重新打开帮助')
+    assert.equal(await quality.getAttribute('aria-pressed'), 'false', '收起帮助后按空格不会切换画质')
+    assert.ok(!await page.locator('#stand').isVisible(), '收起帮助后按空格起身')
+    restoreStandingPosition()
+    console.log(`第 ${cup} 杯已经喝完并起身`)
+  }
+}
+
+/** 在帮助里切换画质，并从 Canvas 核对绘制分辨率和显示尺寸。 */
+async function checkQuality(page, tick, screenshot) {
+  const canvas = page.locator('#cabin')
+  const size = () => canvas.evaluate(element => ({
+    width: element.width,
+    height: element.height,
+    clientWidth: element.clientWidth,
+    clientHeight: element.clientHeight,
+  }))
+  const original = await size()
+  const quality = page.getByRole('button', { name: '低画质' })
+  await page.keyboard.press('KeyH')
+  assert.equal(await quality.getAttribute('aria-pressed'), 'false')
+  await quality.press('Enter')
+  assert.equal(await quality.getAttribute('aria-pressed'), 'true')
+  const low = await size()
+  assert.equal(low.width, Math.floor(original.width * 0.7))
+  assert.equal(low.height, Math.floor(original.height * 0.7))
+  assert.equal(low.clientWidth, original.clientWidth)
+  assert.equal(low.clientHeight, original.clientHeight)
+  await page.keyboard.press('KeyH')
+  await tick(0.05)
+  await screenshot('entry-low')
+  await page.keyboard.press('KeyH')
+  await quality.press('Enter')
+  assert.equal(await quality.getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(await size(), original)
+  await page.keyboard.press('KeyH')
+  await tick(0.05)
+}
+
+/** 等待音频输出跟上静音和暂停操作。 */
+async function checkAudio(page, tick) {
+  const audio = await page.evaluate(() => window.readTestAudio())
+  assert.deepEqual(audio.files.sort(), expectedSounds)
+  assert.deepEqual([...new Set(audio.starts)].sort(), expectedSounds)
+  await page.keyboard.press('KeyM')
+  await page.waitForFunction(() => window.readTestAudio().amplitude < 0.00001, undefined, { polling: 50 })
+  await page.keyboard.press('KeyM')
+  await page.waitForFunction(() => window.readTestAudio().amplitude > 0.00001, undefined, { polling: 50 })
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#paused').isVisible(), '按 Esc 会显示暂停画面')
+  await page.waitForFunction(() => window.readTestAudio().state === 'suspended', undefined, { polling: 50 })
+  const temperature = await page.locator('#degrees').innerText()
+  await tick(5)
+  assert.equal(await page.locator('#degrees').innerText(), temperature, '暂停时室温不变')
+  await page.keyboard.press('Escape')
+  assert.ok(!await page.locator('#paused').isVisible(), '再按 Esc 会回到木屋')
+  await page.waitForFunction(() => window.readTestAudio().state === 'running', undefined, { polling: 50 })
+}
+
+/** 第一次开启声音时，音频等到退出暂停才开始播放。 */
+async function checkPausedAudioStartup(page) {
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#paused').isVisible())
+  await page.keyboard.press('KeyH')
+  await page.waitForFunction(count => window.readTestAudio().files.length >= count,
+    expectedSounds.length, { polling: 50 })
+  const audio = await page.evaluate(() => window.readTestAudio())
+  assert.equal(audio.state, 'suspended', '暂停时第一次开启音频会挂起播放')
+  assert.deepEqual(audio.starts, [])
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => window.readTestAudio().state === 'running', undefined, { polling: 50 })
+  await page.keyboard.press('KeyH')
+}
+
+/** 在随机的本地端口启动生产预览并运行完整回放。 */
+async function run() {
+  const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
+  let browser
+  try {
+    const { port } = server.httpServer.address()
+    browser = await chromium.launch({
+      ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }),
+      headless: true,
+      args: ['--enable-gpu'],
+    })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
+    page.setDefaultTimeout(15000)
+    const output = process.env.CABIN_SCREENSHOTS
+    if (output) await mkdir(output, { recursive: true })
+    const screenshot = async (name) => output && page.screenshot({
+      path: join(output, name + '.jpg'), type: 'jpeg', quality: 95,
+    })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('requestfailed', request => errors.push(request.url()))
+    page.on('response', response => {
+      if (response.status() >= 400) errors.push(`HTTP ${response.status()} ${response.url()}`)
+    })
+    try {
+      await installClock(page)
+      await observeAudio(page)
+      await page.goto(`http://127.0.0.1:${port}/`)
+      await page.locator('#hud').waitFor({ state: 'visible' })
+      assert.match(await page.locator('#intro').innerText(), /向右转找劈柴墩/)
+      await checkPausedAudioStartup(page)
+      const player = createPlayer(page)
+      await player.tick(0.12)
+      await screenshot('entry')
+      await checkQuality(page, player.tick, screenshot)
+      await brewAndSit(page, player, screenshot)
+      await checkAudio(page, player.tick)
+      assert.deepEqual(errors, [])
+      console.log('同一局完成两杯手冲，已检查画质、14 种音效、静音和暂停。')
+    } catch (error) {
+      if (errors.length) console.error(errors)
+      await screenshot('failed').catch(() => {})
+      throw error
+    }
+  } finally {
+    try {
+      await browser?.close()
+    } finally {
+      await server.close()
+    }
+  }
+}
+
+await run()

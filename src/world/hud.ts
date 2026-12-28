@@ -13,6 +13,7 @@ export function createCabinHud() {
   const pause = get<HTMLButtonElement>('pause')
   const resume = get<HTMLButtonElement>('resume')
   const lock = get<HTMLButtonElement>('lock')
+  const lowQuality = get<HTMLButtonElement>('low-quality')
   const temp = get('temperature')
   const degrees = get('degrees')
   const comfort = get('comfort')
@@ -36,7 +37,7 @@ export function createCabinHud() {
   }
 
   return {
-    sound, help, pause, resume, lock, drink, stand,
+    sound, help, pause, resume, lock, lowQuality, drink, stand,
     /** 界面中的方向按钮与其对应的行走按键。 */
     directions: Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-direction]')).map((button) => ({
       button,
@@ -48,9 +49,13 @@ export function createCabinHud() {
     show() {
       root.hidden = false
     },
-    /** 切换可收起的下一步建议。 */
+    /** 切换帮助面板。收起时把焦点从帮助按钮和面板移回游戏。 */
     toggleHelp() {
       helpOpen = !helpOpen
+      const focused = document.activeElement
+      if (!helpOpen && focused instanceof HTMLElement && (focused === help || tips.contains(focused))) {
+        focused.blur()
+      }
       tips.hidden = !helpOpen
       help.setAttribute('aria-expanded', String(helpOpen))
     },
