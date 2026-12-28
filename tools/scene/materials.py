@@ -6,6 +6,7 @@ from mesh import ROOT, linear
 from brass import brass_maps
 from wear import worn_wood
 from timber import timber_maps
+from roastery import coffee_maps
 
 
 def sin_wave(t,i):
@@ -59,6 +60,7 @@ def maps(cache):
     y, x = np.mgrid[-1:1:512j,-1:1:512j]
     timber_maps(save, normals)
     grain = rng.normal(0,0.055,x.shape)
+    coffee_maps(save, normals)
     textiles = grain*2 + 0.06*np.cos(x*341+y*130) * np.cos(y*195-x*54)
     loops = sum(np.sin(236*(x*sin_a+y*cos_a)+np.sin(60*x+44*y))
                 for sin_a,cos_a in [(1,.13),(.35,1),(-.65,.76)])
@@ -183,6 +185,8 @@ def materials(cache):
     material("Brass", texture="brass.jpg", normal="brass-relief")
     material("Enamel",rough=.24)
     material("Grounds",rough=.88)
+    material("Stoneware",rough=.38,texture="glaze.jpg",normal="glaze-grain")
+    material("Roast",rough=.53,texture="roasted.jpg",normal="roast-pores")
     material("Paper",rough=.97,alpha=.932)
     material("JarGlass","b9e4f2",.16,.46,alpha=.237)
     material("Cloud","ffde9c",glow=2.75)
