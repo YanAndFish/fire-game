@@ -4,6 +4,7 @@ import bpy
 import numpy as np
 from mesh import ROOT, linear
 from brass import brass_maps
+from timber import timber_maps
 
 
 def sin_wave(t,i):
@@ -52,17 +53,8 @@ def maps(cache):
     brass_maps(save, normals)
 
     y, x = np.mgrid[-1:1:512j,-1:1:512j]
-    radius = np.hypot(x-0.08, y+0.12) + 0.019*np.cos(x*12+y*4) + 0.006*np.sin(y*31-x*17)
-    rings = np.sin(radius*213 + np.sin(radius*35)*1.88)
+    timber_maps(save, normals)
     grain = rng.normal(0,0.055,x.shape)
-    # 径向细裂从边缘向心收窄，断面中心保留完整年轮。
-    knots = .84-.38*np.maximum(0,rings)**3+grain
-    for i in range(13):
-        angle = 2.4*i
-        along = x*np.cos(angle)+y*np.sin(angle)
-        across = y*np.cos(angle)-x*np.sin(angle)+.009*np.sin(31*along+i)
-        knots -= .56*np.clip((along-.25-.04*(i%9))*2,0,1)*np.exp(-8000*across**2)
-    save("rings",knots[...,None]*[.78,.45,.218])
     textiles = grain*2 + 0.06*np.cos(x*341+y*130) * np.cos(y*195-x*54)
     loops = sum(np.sin(236*(x*sin_a+y*cos_a)+np.sin(60*x+44*y))
                 for sin_a,cos_a in [(1,.13),(.35,1),(-.65,.76)])
@@ -80,10 +72,6 @@ def maps(cache):
     save("granite", (0.24+stone)[...,None]*[.78,.92,1.08])
     normals("rock", stone, 3.1)
     save("slate",(.12+stone*.32)[...,None]*[.75,.81,.92])
-    splits = np.sin(56*x+1.7*np.sin(8*y+5*np.cos(17*x))+.42*np.sin(y*31+x*17))
-    bark = .17 + .46*stone + .055*np.sin(171*x+2*np.cos(13*y+x*3)) - .128*splits**16
-    save("bark",bark[...,None]*[1,.669,.482])
-    normals("bark-grooves", bark, 3.1)
     # x 和 y 的跨度都是 2。整倍数的半周期使相邻贴图的波峰接在一起。
     wave = sum(np.cos(np.pi * (x*round(rng.uniform(-23,23)) + y*round(rng.uniform(8,68))) + rng.random()*6)
                for _ in range(18)) / 18
@@ -155,6 +143,8 @@ def materials(cache):
             tree.links.new(finish.outputs["Color"],channels.inputs["Color"])
             tree.links.new(channels.outputs["Green"],p.inputs["Roughness"])
             tree.links.new(channels.outputs["Blue"],p.inputs["Metallic"])
+        if name == "EndGrain":
+            tree.links.new(picture(cache/"saw-rough.png",True).outputs["Color"],p.inputs["Roughness"])
         if normal:
             n = tree.nodes.new("ShaderNodeNormalMap")
             n.inputs["Strength"].default_value = 0.29 if name == "Slate" else 0.75
@@ -173,11 +163,11 @@ def materials(cache):
         material(name, texture="timber.jpg", normal="grain")
     material("Rug", texture="rug.jpg", normal="nap")
     material("Wool", texture="fleece.jpg", normal="nap")
-    material("Bark", texture="bark.jpg", normal="bark-grooves")
+    material("Bark", rough=.9, texture="bark.jpg", normal="bark-grooves")
     material("Slate",texture="slate.jpg",rough=.46,normal="rock")
     material("Leather","6f4027",rough=.56)
     material("Stone", texture="granite.jpg", normal="rock")
-    material("EndGrain", texture="rings.jpg")
+    material("EndGrain", rough=.66, texture="rings.jpg", normal="saw")
     material("Sky","000000",texture="polar-sky.jpg",glow=.76)
     material("Sea","0a2146",.21,.57,normal="waves")
     material("Fir")

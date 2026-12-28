@@ -3,8 +3,10 @@
 import math
 from math import cos, sin
 from fittings import front_door_handle, pull
+import hatchet
 from mesh import ANCHOR, TAU, Part, Vector, rng
 from room import wood_block, OAK, WALNUT
+from timber import firewood, trunk
 
 ANGLE = -.65
 CENTER = (ANCHOR["StoveTop"][0],0,ANCHOR["StoveTop"][2])
@@ -12,33 +14,7 @@ CENTER = (ANCHOR["StoveTop"][0],0,ANCHOR["StoveTop"][2])
 
 def billets(part, start, end, radius, tint=1, split=False):
     """以同一轴线生成粗皮、切面和劈开的平面。"""
-    a,b = Vector(start), Vector(end)
-    axis = (b-a).normalized()
-    u = axis.orthogonal().normalized()
-    v = u.cross(axis)
-    n = 5 if split else 13
-    ends = [[],[]]
-    for i in range(n+1):
-        angle = TAU * i/n * (.251 if split else 1) + (math.pi*.717 if split else 0)
-        d = (u*cos(angle)+v*sin(angle)) * radius*rng.uniform(.92,1.05)
-        ends[0].append(a+d)
-        ends[1].append(b+d*rng.uniform(.92,1.028))
-    if not split:
-        for ring in ends:
-            ring[-1] = ring[0]
-    for i in range(n):
-        p,q,r,s = ends[0][i],ends[1][i],ends[1][i+1],ends[0][i+1]
-        part.batch("Bark").add([p,q,r,s],[(0,1,2,3)],tint,
-                               [(i/n,0),(i/n,1),((i+1)/n,1),((i+1)/n,0)])
-    for ring,c,sign in zip(ends,(a,b),(1,-1)):
-        scale = .45/radius
-        uv = [(.5+(p-c).dot(u)*scale,.5+(p-c).dot(v)*scale) for p in ring]
-        part.batch("EndGrain").add(ring+[c],[(i,i+1,n+1)[::sign] for i in range(n)],
-                                   tint,uv+[(.5,.5)])
-    if split:
-        for i,sign in ((0,1),(n,-1)):
-            part.batch("Pine").add([a,b,ends[1][i],ends[0][i]],[(0,1,2,3)[::sign]],
-                                   tint,[(0,0),(.45,0),(.45,.15),(0,.15)])
+    trunk(part,start,end,radius,tint,math.pi/2 if split else TAU,math.pi*.717)
 
 
 def slate(stove):
@@ -212,24 +188,11 @@ def chopping():
     billets(log,(0,0,0),(0,.313,0),.129)
     log.finish()
     axe = Part("Axe",(1.729,1.122,1.57),-.073)
-    axe.tube([(-.049,.007,0),(-.039,.012,0),(.025,.002,0),(.147,-.027,0),
-              (.303,-.109,0),(.451,-.154,0),(.59,-.19,0)],
-             [.028,.039,.036,.027,.024,.031,.032],"Pine",OAK,n=14)
-    axe.rod((.538,-.178,0),(.582,-.188,0),.034,"Pine",OAK)
-    # 斧刃比斧背更宽。两排浅色斜面形成磨亮的刃口。
-    for upper, lower, mat in (((.038,.049,-.127),(.045,.037,-.196),"Iron"),
-                            ((.045,.037,-.196),(.052,.023,-.237),"Iron"),
-                            ((.052,.023,-.237),(.087,.015,-.275),"Iron"),
-                            ((.087,.015,-.275),(.101,.001,-.302),"Pewter")):
-        verts = [(.534+dx*w,h,dz*d) for w,d,h in (upper,lower)
-                 for dx,dz in ((-1,-1),(-1,1),(1,1),(1,-1))]
-        faces = [(0,1,2,3),(7,6,5,4)] + [(i,i+4,4+(i+1)%4,(i+1)%4) for i in range(4)]
-        axe.batch(mat).add(verts,faces)
+    hatchet.haft(axe)
+    hatchet.head(axe)
     axe.finish()
     pile = Part("SplitLogs",(1.835,0,1.369))
-    for i in range(6):
-        x,y = [(-.11,.077),(0,.076),(.111,.067),(-.049,.158),(.065,.153),(.004,.241)][i]
-        billets(pile,(x,y,-.15),(x+rng.uniform(-.028,.028),y,.173),.107,split=True)
+    firewood(pile,0,split=True)
     pile.shadow((0,.001,0),.24,.32)
     pile.finish()
 
@@ -242,11 +205,8 @@ def back_wall():
             rack.box((x,.721,z),(.079,1.434,.077),"Iron")
     for h in (.107,.726,1.394):
         rack.box((2.588,h,2.523),(1.412,.077,.686),tint=OAK)
-    for row in range(6):
-        for i in range(6):
-            x = 2.072+i*.197+row%2*.052
-            y = .235+.18*(row%3)+.624*(row//3)
-            billets(rack,(x,y,rng.uniform(2.156,2.29)),(x,y,2.814),rng.uniform(.078,.102),rng.uniform(.52,1))
+    for base in (.1455,.7645):
+        firewood(rack,base)
     rack.shadow((2.571,.001,2.503),1.14,.701)
     rack.finish()
     tools = Part("SupplyBench")

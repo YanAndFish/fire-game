@@ -3,6 +3,7 @@
 import math
 from fittings import pull, wall_lantern
 from mesh import Part, ANCHOR, PLAN, rng, TAU, Vector
+from timber import trunk
 
 WALNUT = "9b674d"
 OAK = "d2af96"
@@ -140,19 +141,8 @@ def seat():
 
 
 def wood_block(part, top, radius, base):
-    """在树墩表面放射状排布树皮和切面裂纹。"""
-    part.lathe((0,0,0),[(radius,base),(.96*radius,.184),(.92*radius,top)],"Bark",n=36)
-    part.lathe((0,0,0),[(radius*.929,top-.017),(radius*.93,top),(0,top)],"EndGrain",n=48)
-    for i in range(29):
-        a = i*TAU/29
-        dx,dz = math.cos(a),math.sin(a)
-        part.tube([(dx*radius,base,dz*radius),(dx*.95*radius,.221,dz*.95*radius),
-                   (dx*.92*radius,top-.009,dz*.92*radius)],[.028,.021,rng.uniform(.011,.025)],
-                  "Bark",rng.uniform(.51,1),n=5)
-        if i%5==0:
-            part.batch("Bark").add([(r*radius*math.cos(a+t),top+.0006,r*radius*math.sin(a+t))
-                                    for r,t in ((.94,-.011),(rng.uniform(.32,.7),.016),(.94,.019))],
-                                   [(0,1,2)],.4)
+    """在锯口中心留出放杯或立木段的平面。"""
+    trunk(part,(0,base,0),(0,top,0),radius,stump=True)
     part.shadow((0,base+.002,0),radius*1.73,radius*1.73)
 
 
