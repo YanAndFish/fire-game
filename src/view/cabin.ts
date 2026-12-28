@@ -1,7 +1,6 @@
 import {
   AgXToneMapping,
   Color,
-  DirectionalLight,
   Group,
   HemisphereLight,
   MathUtils,
@@ -61,16 +60,14 @@ export interface CabinView {
 
 /** 装好室内固定灯和炉火光源，返回两盏随火势变化的点光。 */
 function addLighting(scene: Scene, renderer: WebGLRenderer) {
-  scene.add(new HemisphereLight('#9fbcf2', '#705852', 0.24))
-  const winter = new DirectionalLight('#8ebdff', 0.14)
-  winter.position.set(-5.9, 10, 10)
-  scene.add(winter)
+  // 木墙反弹暖光。蓝光只从窗前进入，随距离衰减。
+  scene.add(new HemisphereLight('#ffe0bf', '#a8765a', 0.29))
 
-  // 粗糙的铁面和黄铜壶需要有大片高光才能看出弧度。
+  // 给铁器和玻璃补一层柔和的室内反射。
   const room = new RoomEnvironment()
   const environment = new PMREMGenerator(renderer)
   scene.environment = environment.fromScene(room, 0.04).texture
-  scene.environmentIntensity = 0.046
+  scene.environmentIntensity = 0.026
   room.dispose()
   environment.dispose()
 
@@ -81,30 +78,32 @@ function addLighting(scene: Scene, renderer: WebGLRenderer) {
     scene.add(light)
     return light
   }
-  point('moon', 10, 8)
-  const desk = point('desk', 1.8, 4.9)
+  point('moon', 10.4, 5.1)
+  const desk = point('desk', 1.32, 4.4)
   // 黄铜灯罩把主要光束收在手磨附近，桌角只接到散射光。
   const beam = new SpotLight(desk.color, 4.8, 1.95, 0.98, 0.8)
   beam.position.copy(desk.position)
   beam.target.position.fromArray(plan.anchors.Grinder)
   scene.add(beam, beam.target)
-  point('wall', 2.75, 6)
-  point('entry', 1.8, 4.4)
+  const wall = point('wall', 4.65, 5.3)
+  const entry = point('entry', 4.2, 5.2)
 
   const fire = point('fire', 0, 7)
   // 只让固定家具投影。炉火亮度可以逐帧变化，遮挡关系只需计算一次。
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
-  fire.castShadow = true
-  const shadow = fire.shadow
-  shadow.autoUpdate = false
-  shadow.needsUpdate = true
-  shadow.camera.near = 0.05
-  shadow.camera.updateProjectionMatrix()
-  shadow.normalBias = 0.008
-  shadow.bias = -0.0008
-  shadow.radius = 6
-  shadow.intensity = 0.64
+  for (const light of [fire, entry, wall]) {
+    light.castShadow = true
+    const shadow = light.shadow
+    shadow.autoUpdate = false
+    shadow.needsUpdate = true
+    shadow.camera.near = 0.05
+    shadow.camera.updateProjectionMatrix()
+    shadow.normalBias = 0.008
+    shadow.bias = -0.0008
+    shadow.radius = 6
+    shadow.intensity = light === fire ? 0.64 : 0.48
+  }
   return { fire, coals: point('coals', 0, 2.8) }
 }
 
@@ -179,10 +178,10 @@ function setSurfaces(model: Group, time: Uniform<number>) {
       return
     }
     switch (surface.name) {
+      case 'Floorboards':
+      case 'Cladding':
       case 'Pine':
-        surface.roughness = 0.83
-        surface.normalScale.set(1.38, -1.38)
-        surface.color.set('#bfd6ec')
+        surface.color.set('#c9d9e7')
         surface.map!.anisotropy = 8
         surface.normalMap!.anisotropy = 4
         surface.roughnessMap!.anisotropy = 4
@@ -192,7 +191,6 @@ function setSurfaces(model: Group, time: Uniform<number>) {
         break
       case 'EndGrain':
         surface.map!.anisotropy = 4
-        surface.roughness = 0.57
         break
       case 'Iron':
         surface.color.set('#393841')
@@ -254,6 +252,19 @@ function setSurfaces(model: Group, time: Uniform<number>) {
   return embers
 }
 
+/** 在固定灯点亮后拍下室内。铜件跟随观察方向反射窗框和暖灯。 */
+function reflectRoom(scene: Scene, model: Group, renderer: WebGLRenderer) {
+  const probe = new PMREMGenerator(renderer)
+  const reflection = probe.fromScene(scene, 0, 0.08, 230, { position: new Vector3(-0.45, 1.57, -0.28) })
+  probe.dispose()
+  model.traverse((node) => {
+    if (!(node instanceof Mesh) || node.material.name !== 'Brass') return
+    node.material.envMap = reflection.texture
+    node.material.envMapIntensity = 2.35
+    node.material.needsUpdate = true
+  })
+}
+
 /** 让两层火焰都处于门框后方，侧面观察时能看到火苗间的间距。 */
 function makeFlames(model: Group, texture: Texture) {
   texture.colorSpace = SRGBColorSpace
@@ -294,6 +305,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   const { fire, coals } = addLighting(scene, renderer)
   const seaTime = new Uniform(0)
   const embers = setSurfaces(model, seaTime)
+  reflectRoom(scene, model, renderer)
   const flames = makeFlames(model, texture)
   const snow = createSnow(scene)
   const fog = createWindowMist(sash)

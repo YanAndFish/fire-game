@@ -3,6 +3,7 @@
 import bpy
 import numpy as np
 from mesh import ROOT, linear
+from brass import brass_maps
 
 
 def sin_wave(t,i):
@@ -43,8 +44,12 @@ def maps(cache):
     image.scale(896,448)
     grain = np.array(image.pixels[:]).reshape(448,896,4)[:,:,1]
     bpy.data.images.remove(image)
-    normals("grain", grain, 2.85)
-    save("rough", np.repeat((0.63-grain[:,:,None]*0.37)[::2,::2],3,axis=2), raw=True)
+    normals("grain", grain, 1.43)
+    # 墙板保留干燥的木纤维，地板和上油的家具沿纹路反光。
+    for name, base in (("Cladding", .79), ("Floorboards", .62), ("Pine", .54)):
+        rough = base + (.57 - grain[::2,::2]) * .35
+        save(name, np.repeat(rough[...,None], 3, axis=2), raw=True)
+    brass_maps(save, normals)
 
     y, x = np.mgrid[-1:1:512j,-1:1:512j]
     radius = np.hypot(x-0.08, y+0.12) + 0.019*np.cos(x*12+y*4) + 0.006*np.sin(y*31-x*17)
@@ -136,8 +141,14 @@ def materials(cache):
                 tree.links.new(tex.outputs["Color"],p.inputs["Base Color"])
             if alpha == "map":
                 tree.links.new(tex.outputs["Alpha"],p.inputs["Alpha"])
-        if name == "Pine":
-            tree.links.new(picture(cache/"rough.png",True).outputs["Color"],p.inputs["Roughness"])
+        if name in ("Pine", "Cladding", "Floorboards"):
+            tree.links.new(picture(cache/(name+".png"),True).outputs["Color"],p.inputs["Roughness"])
+        if name == "Brass":
+            finish = picture(cache/"brass-finish.png", True)
+            channels = tree.nodes.new("ShaderNodeSeparateColor")
+            tree.links.new(finish.outputs["Color"],channels.inputs["Color"])
+            tree.links.new(channels.outputs["Green"],p.inputs["Roughness"])
+            tree.links.new(channels.outputs["Blue"],p.inputs["Metallic"])
         if normal:
             n = tree.nodes.new("ShaderNodeNormalMap")
             n.inputs["Strength"].default_value = 0.29 if name == "Slate" else 0.75
@@ -152,7 +163,8 @@ def materials(cache):
         if isinstance(alpha,float):
             p.inputs["Alpha"].default_value = alpha
 
-    material("Pine", texture="timber.jpg", normal="grain")
+    for name in ("Pine", "Cladding", "Floorboards"):
+        material(name, texture="timber.jpg", normal="grain")
     material("Rug", texture="rug.jpg", normal="nap")
     material("Wool", texture="fleece.jpg", normal="nap")
     material("Bark", texture="bark.jpg", normal="bark-grooves")
@@ -166,7 +178,7 @@ def materials(cache):
     material("Ice",rough=.33)
     material("Iron","292831",.41,.63)
     material("Pewter","77757b",.29,.84)
-    material("Brass","e39b55",.28,.81)
+    material("Brass", texture="brass.jpg", normal="brass-relief")
     material("Enamel",rough=.24)
     material("Grounds",rough=.88)
     material("Paper",rough=.97,alpha=.932)

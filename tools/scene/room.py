@@ -18,7 +18,7 @@ def room():
             end = min(3.11, z+rng.uniform(1.47,3.59))
             if end > 2.78:
                 end = 3.11
-            shell.box((x,-.055,(end+z)*.5),(.218,.11,end-z-.002),tint=rng.choice(
+            shell.box((x,-.055,(end+z)*.5),(.218,.11,end-z-.002),"Floorboards",tint=rng.choice(
                 ("bc937e","bb8f78","b69181","ccaa94","aa806c")),edge=.005,grain=2)
             z = end
     shell.box((0,-.17,0),(7.15,.11,6.2),"Iron",edge=0)
@@ -26,18 +26,18 @@ def room():
     for i in range(11):
         y = i*.192+.096
         for side in (-1,1):
-            shell.box((side*3.52,y,0),(.21,.192,6.24),tint=rng.choice((WALNUT,"b98667","cd9674")),
+            shell.box((side*3.52,y,0),(.21,.192,6.24),"Cladding",tint=rng.choice((WALNUT,"b98667","cd9674")),
                       edge=.014)
-            shell.box((side*3.175,y,-3.07),(.71,.192,.18),tint=OAK,edge=.01)
-        shell.box((0,y,3.055),(7.19,.192,.195),tint="bd8c72",edge=.013)
+            shell.box((side*3.175,y,-3.07),(.71,.192,.18),"Cladding",tint=OAK,edge=.01)
+        shell.box((0,y,3.055),(7.19,.192,.195),"Cladding",tint="bd8c72",edge=.013)
     for i in range(13):
-        shell.box((0,2.19+.185*i,3.055),(7.12-.536*i,.185,.19),tint=OAK,edge=.012)
+        shell.box((0,2.19+.185*i,3.055),(7.12-.536*i,.185,.19),"Cladding",tint=OAK,edge=.012)
 
     for side in (-1,1):
         slope = -.68*side
         for i in range(22):
             x = side*(i+.5)*.164
-            shell.box((x,4.535+slope*x,0),(.198,.135,6.3),tint=rng.choice((WALNUT,"b68669","c69776")),
+            shell.box((x,4.535+slope*x,0),(.198,.135,6.3),"Cladding",tint=rng.choice((WALNUT,"b68669","c69776")),
                       edge=.008,rot=(0,0,math.atan(slope)))
         for z in (-2.91,-.85,1.33,2.9):
             shell.box((side*3.369,1.044,z),(.2,2.1,.207),tint=WALNUT,edge=.017)
