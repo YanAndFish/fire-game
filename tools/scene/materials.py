@@ -85,9 +85,15 @@ def maps(cache):
     save("bark",bark[...,None]*[1,.669,.482])
     normals("bark-grooves", bark, 3.1)
     # x 和 y 的跨度都是 2。整倍数的半周期使相邻贴图的波峰接在一起。
-    wave = sum(np.cos(np.pi * (x*round(rng.uniform(-4,4)) + y*round(rng.uniform(5,57))) + rng.random()*6)
+    wave = sum(np.cos(np.pi * (x*round(rng.uniform(-23,23)) + y*round(rng.uniform(8,68))) + rng.random()*6)
                for _ in range(18)) / 18
-    normals("waves", wave, 0.44)
+    # 顺风方向的波长较短。随机相位让波峰时断时续，叠在较长的涌浪上。
+    wind = np.random.default_rng(291).standard_normal(wave.shape)
+    freq = np.fft.fftfreq(len(wave))*len(wave)
+    radius = np.hypot(freq[:,None], freq[None,:]*2.36)
+    spectrum = np.exp(-((radius-35)/26)**2)
+    ripples = np.fft.ifft2(np.fft.fft2(wind)*spectrum).real
+    normals("waves", .32*wave + 1.9*ripples, 1.24)
     # 每束火焰有独立的弯折和焰心，叠在两片有间距的炉内平面上。
     v = (y+1)*.5
     flame = np.zeros_like(x)
