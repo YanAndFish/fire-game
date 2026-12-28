@@ -2,6 +2,7 @@
 
 import math
 from math import sin, cos
+from fittings import desk_lamp
 from mesh import ANCHOR, TAU, Part, Vector, rng, linear
 from room import WALNUT, OAK
 
@@ -202,18 +203,7 @@ def counter():
         table.shadow((-2.988,.002,z),.932,1.247)
     table.finish()
     Part("Faucet",(-2.906,1.2,.77))
-    lamp = Part("DeskLamp")
-    lamp.rod((-3.281,TOP,-1.718),(-3.281,TOP+.038,-1.718),.117,"Brass",n=28)
-    elbow = (-3.267,1.744,-1.713)
-    shade = (-2.96,1.616,-1.24)
-    lamp.rod((-3.281,.965,-1.718),elbow,.019,"Brass")
-    lamp.rod(elbow,shade,.017,"Brass")
-    for p in (elbow,shade):
-        lamp.pad(p,(.038,.041,.041),"Brass")
-    lamp.lathe(shade,[(.159,-.115),(.161,-.102),(.139,-.049),(.089,-.008),
-                     (.054,.018),(.047,.064),(0,.064)],"Brass",n=36)
-    lamp.pad((-2.96,1.499,-1.24),(.154,.018,.154),"Cloud",n=25)
-    lamp.finish()
+    desk_lamp(TOP)
     towel = Part("Towel")
     for i in range(21):
         t = i/21

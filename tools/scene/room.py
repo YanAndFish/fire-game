@@ -1,6 +1,7 @@
 """木屋外壳、窗扇、座椅和固定照明。"""
 
 import math
+from fittings import pull, wall_lantern
 from mesh import Part, ANCHOR, PLAN, rng, TAU, Vector
 
 WALNUT = "9b674d"
@@ -75,9 +76,10 @@ def room():
     for y in (.037,.627,1.223):
         sash.box((.604,y,0),(1.109,.038 if y==.627 else .074,.083),tint=OAK)
     sash.box((.601,.632,0),(1.13,1.17,.004),"Glass",edge=0)
-    sash.box((1.158,.693,.053),(.057,.237,.018),"Brass")
-    sash.tube([(1.158,.778,.062),(1.111,.768,.12),(1.1,.735,.138),(1.1,.614,.138),
-               (1.125,.595,.122),(1.158,.6,.058)],.016,"Brass")
+    sash.box((1.166,.693,.05),(.05,.234,.008),"Brass",.68,edge=.003)
+    for y in (.593,.793):
+        sash.rod((1.166,y,.054),(1.166,y,.057),.0045,"Brass",n=16)
+    pull(sash,(1.166,.693,.054),.147,.0105)
     sash.finish()
     curtain = Part("Curtain",(-2.877,2.135,-2.745))
     verts, uv, faces = [], [], []
@@ -156,18 +158,8 @@ def wood_block(part, top, radius, base):
 
 def lanterns():
     """两盏带护栏的壁灯照亮入口与劈柴区。"""
-    for name, yaw in (("wall",-math.pi/2),("entry",math.pi)):
-        lantern = Part(name.title()+"Lantern",PLAN["lights"][name]["position"],yaw)
-        lantern.box((0,0,-.373),(.16,.512,.055),tint=WALNUT)
-        lantern.tube([(0,.169,-.36),(0,.265,-.249),(0,.274,-.074),(0,.181,0)],.014)
-        lantern.pad((0,-.027,0),(.044,.074,.044),"Cloud",n=18,steps=9)
-        lantern.lathe((0,0,0),[(.024,-.154),(.076,-.122),(.083,-.068),(.083,.104),(.055,.131)],"JarGlass",n=24)
-        lantern.lathe((0,0,0),[(.086,-.069),(.095,-.067),(.095,-.057),(.086,-.054)],"Brass")
-        lantern.lathe((0,0,0),[(.119,.102),(.12,.119),(.108,.125),(.099,.161),(.078,.186),(.036,.204),(.031,.227),(0,.227)],"Brass")
-        for i in range(7):
-            x,z = .088*math.cos(i*TAU/7), .088*math.sin(i*TAU/7)
-            lantern.tube([(x,.118,z),(x,-.086,z),(.86*x,-.126,.86*z),(.58*x,-.151,.58*z),(0,-.157,0)],.005,"Iron",n=6)
-        lantern.finish()
+    wall_lantern("wall",-math.pi/2,3.415-PLAN["lights"]["wall"]["position"][0],WALNUT)
+    wall_lantern("entry",math.pi,2.9575-PLAN["lights"]["entry"]["position"][2],WALNUT)
     dial = Part("WallDial",ANCHOR["Thermometer"],-math.pi/2)
     dial.box((0,0,-.09),(.175,.52,.07),tint=WALNUT,edge=.019)
     dial.box((0,0,-.044),(.117,.461,.016),"Enamel","e8ca92")

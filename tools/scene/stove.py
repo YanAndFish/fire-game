@@ -2,6 +2,7 @@
 
 import math
 from math import cos, sin
+from fittings import front_door_handle, pull
 from mesh import ANCHOR, TAU, Part, Vector, rng
 from room import wood_block, OAK, WALNUT
 
@@ -171,8 +172,9 @@ def stove():
     door.box((.447,.393,.004),(.786,.652,.005),"Glass",edge=0)
     for y in (.128,.66):
         door.rod((0,y-.07,0),(0,y+.07,0),.026,"Pewter",.43)
-    door.tube([(.872,.503,.043),(.89,.502,.108),(.89,.478,.12),(.89,.242,.12),
-               (.89,.225,.101),(.872,.221,.043)],.018,"Brass",n=14)
+    for y in (.2235,.5005):
+        door.rod((.872,y,.0375),(.872,y,.049),.026,"Iron",n=28)
+    pull(door,(.872,.362,.049),.277,.0135)
     door.finish()
     for i,(a,b,r) in enumerate((
             ((-.326,.604,.163),(.283,.576,.073),.127),
@@ -298,9 +300,7 @@ def back_wall():
         for i in range(5):
             door.rod(((i-2)*.232,y,2.816),((i-2)*.232,y,2.83),.015,"Iron",n=8)
     door.beam((-.486,.286,2.856),(.486,1.715,2.856),.116,.052,tint=WALNUT)
-    door.box((-.459,1.034,2.834),(.106,.242,.022),"Iron")
-    door.rod((-.459,1.079,2.82),(-.459,1.079,2.743),.022,"Brass")
-    door.rod((-.465,1.079,2.743),(-.286,1.079,2.743),.017,"Brass")
+    front_door_handle(door)
     for x in (-3.07,-1.15):
         for z in (2.34,2.76):
             door.shadow((x,.002,z),.171,.171)
