@@ -3,6 +3,7 @@ import {
   getCabinFeedback, type SimulationEvent, type SimulationState,
 } from '../simulation/index.ts'
 import { BREW_ML } from '../simulation/state.ts'
+import { createHandClearance } from './hand-clearance.ts'
 import { createCoffeeSound, type CoffeeAudio } from './sound.ts'
 import { createSteam, createWaterStream } from './water.ts'
 
@@ -70,8 +71,12 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
 
   const kettleRest = kettle.position.clone()
   const kettleRestRotation = kettle.quaternion.clone()
+  const kettleScale = kettle.scale.clone()
+  const clearKettle = createHandClearance(kettle, camera)
   const cupRest = cup.position.clone()
   const cupRestRotation = cup.quaternion.clone()
+  const cupScale = cup.scale.clone()
+  const clearCup = createHandClearance(cup, camera)
   const brewerRest = brewer.position.clone()
   const paperRest = paper.position.clone()
   const jarRest = jar.position.clone()
@@ -191,9 +196,10 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
 
       cup.visible = true
       const isSipping = sip > 0
+      const holdingCup = brew.cup === 'hand' || isSipping
       liquid.visible = brew.pouredMl > 0 || (isSipping && sip > SIP_SECONDS * 0.40)
       liquid.position.y = 0.030 + 0.073 * (isSipping ? 1 : brew.pouredMl / BREW_ML)
-      if (brew.cup === 'hand' || isSipping) {
+      if (holdingCup) {
         const rise = isSipping ? MathUtils.smoothstep(1 - sip / SIP_SECONDS, 0, 0.48) : 0
         target.copy(CUP_HAND).lerp(SIP_POSE, rise)
         model.worldToLocal(camera.localToWorld(target))
@@ -210,13 +216,17 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
       if (!cup.visible) {
         cup.position.copy(cupRest)
         cup.quaternion.copy(cupRestRotation)
+        cup.scale.copy(cupScale)
       } else {
         cup.position.lerp(target, ease)
         cup.quaternion.slerp(desiredRotation, ease)
+        cup.scale.lerp(cupScale, ease)
+        if (holdingCup) clearCup(state.seated)
       }
 
-      const pouring = state.kettle.location === 'hand' && (holding?.action === 'pour' || bloom > 0)
-      const filling = state.kettle.location === 'hand' && fill > 0 && !pouring
+      const holdingKettle = state.kettle.location === 'hand'
+      const pouring = holdingKettle && (holding?.action === 'pour' || bloom > 0)
+      const filling = holdingKettle && fill > 0 && !pouring
       desiredRotation.copy(kettleRestRotation)
       if (pouring) {
         grounds.getWorldPosition(destination)
@@ -236,7 +246,7 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
           .sub(tip.copy(spoutOffset).applyQuaternion(desiredRotation))
       } else if (filling) {
         target.copy(fillPose)
-      } else if (state.kettle.location === 'hand') {
+      } else if (holdingKettle) {
         model.worldToLocal(camera.localToWorld(target.copy(KETTLE_HAND)))
         desiredRotation.setFromAxisAngle(UP, yaw + 0.36)
       } else {
@@ -244,6 +254,8 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
       }
       kettle.position.lerp(target, ease)
       kettle.quaternion.slerp(desiredRotation, ease)
+      kettle.scale.lerp(kettleScale, ease)
+      if (holdingKettle && !pouring && !filling) clearKettle(state.seated)
       if (lid && lidRest && lidRotation) {
         target.copy(lidRest)
         if (filling) target.add(LID_OPEN)
