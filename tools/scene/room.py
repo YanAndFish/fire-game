@@ -4,6 +4,7 @@ import math
 from fittings import pull, wall_lantern
 from mesh import Part, ANCHOR, PLAN, rng, TAU, Vector
 from timber import trunk
+from upholstery import armrest, cushion
 
 WALNUT = "9b674d"
 OAK = "d2af96"
@@ -116,11 +117,11 @@ def seat():
     chair.shadow((0,.027,0),.914,.806)
     for side in (-1,1):
         x = side*.407
-        chair.beam((x,.023,-.451),(x,.646,-.303),.067,.076,tint="cf9e76",edge=.013)
-        chair.beam((x,.022,.523),(x,.735,.103),.073,.075,tint="cf9e76",edge=.011)
+        chair.beam((x,.023,-.451),(x,.637,-.305),.067,.076,tint="cf9e76",edge=.013)
+        chair.beam((x,.022,.523),(x,.668,.142),.073,.075,tint="cf9e76",edge=.011)
         chair.beam((x,.285,.47),(x,.346,-.416),.091,.075,tint=WALNUT)
         chair.beam((x,.213,.305),(x,1.038,.555),.064,.07,tint=OAK)
-        chair.pad((x,.667,-.012),(.066,.041,.464),"Pine",OAK,rot=(-.087,0,0),exponent=.37,n=28)
+        armrest(chair, side)
         for z in (-.335,.306):
             chair.rod((x,.359,z),(x+.042*side,.359,z),.014,"Brass",n=10)
         for z in (-.443,.506):
@@ -131,12 +132,12 @@ def seat():
         x = (i-3)*.104
         chair.beam((x,.33,.323),(x,1.036,.547),.081,.043,tint=WALNUT)
     chair.box((0,1.02,.536),(.861,.104,.066),tint=OAK,edge=.014)
-    chair.pad((0,.407,-.045),(.38,.109,.414),"Wool","e9d3b4",(.095,0,0),.46,52,26,.021)
-    chair.pad((0,.765,.321),(.388,.397,.133),"Wool","ebd8bf",(.327,0,0),.52,54,32,.025)
-    chair.pad((-.08,.608,.076),(.258,.178,.129),"Wool","637782",(.158,-.098,.089),.62,26,15,.03)
-    for side in (-1,1):
-        chair.tube([(side*.335,.444,-.367),(side*.336,.42,.214),(side*.34,.551,.283),
-                    (side*.347,1.014,.432)],.013,"Wool","bfaa96")
+    cushion(chair, (0,.412,-.052), (.372,.395,.099), (1.646,0,0),
+            "Twill", "f6e3be", "bd9f74")
+    cushion(chair, (0,.774,.345), (.368,.351,.109), (.307,0,0),
+            "Twill", "f6e3c6", "bd9f74", buttons=True)
+    cushion(chair, (-.057,.621,.109), (.239,.158,.112), (.241,-.085,.104),
+            "Selvedge", 1, "b9ac8f")
     chair.finish()
     stump = Part("SideStump",(.458,0,-.235))
     wood_block(stump, .55,.25,.024)

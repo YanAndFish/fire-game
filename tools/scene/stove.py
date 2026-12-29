@@ -7,6 +7,8 @@ import hatchet
 from mesh import ANCHOR, TAU, Part, Vector, rng
 from room import wood_block, OAK, WALNUT
 from timber import firewood, trunk
+from firestarters import matchbox, birch_roll
+from upholstery import blankets
 
 ANGLE = -.65
 CENTER = (ANCHOR["StoveTop"][0],0,ANCHOR["StoveTop"][2])
@@ -217,38 +219,8 @@ def back_wall():
     tools.box((1.305,.818,2.54),(1.07,.065,.698),tint=OAK)
     tools.box((1.305,.31,2.54),(.932,.057,.557),tint=WALNUT)
     tools.finish()
-    matches = Part("Matchbox",(.991,.851,2.331),.17)
-    matches.box((0,.025,0),(.195,.049,.127),"Enamel","ddbd87")
-    matches.box((.028,.029,0),(.144,.056,.134),"Enamel","972e1d")
-    matches.box((.028,.03,-.068),(.118,.031,.002),"Bark")
-    for i in range(7):
-        z = (i-3)*.0155
-        matches.rod((-.096,.05,z),(-.029,.05,z),.005,"Pine",n=6)
-        matches.pad((-.088,.049,z),(.009,.008,.008),"Enamel","bc3323",n=7,steps=5)
-    matches.shadow((0,.001,0),.182,.112)
-    matches.finish()
-    tinder = Part("BirchRoll",(1.427,.926,2.422),-.41)
-    verts,uv,faces = [],[],[]
-    for i in range(163):
-        a = i*.175
-        r = .013+.00199*a
-        for end in (-1,1):
-            verts.append((r*cos(a),r*sin(a),.144*end+rng.uniform(-.007,.007)))
-            uv.append((i/162,end*.29))
-        if i:
-            k = i*2
-            faces.append((k-2,k-1,k+1,k))
-    # 桦皮卷的两面各用一套顶点，避免相反朝向的法线相互抵消。
-    for sign in (1,-1):
-        tinder.batch("Pine").add(verts,[face[::sign] for face in faces],"f2ebe3",uv)
-    for offset in (-.006,.006):
-        tinder.tube([(.073*cos(i*TAU/35),.073*sin(i*TAU/35),offset) for i in range(36)],
-                    .0045,"Wool","a07a4c",n=7)
-    for side in (-1,1):
-        tinder.tube([(side*.051*(1-cos(i*TAU/30)),.074+.03*sin(i*TAU/30)+.032*(1-cos(i*TAU/30)),0)
-                     for i in range(31)],.0045,"Wool","bf915b",n=6)
-    tinder.shadow((0,-.074,0),.142,.28)
-    tinder.finish()
+    matchbox()
+    birch_roll()
     door = Part("Entrance")
     for side in (-1,1):
         door.box((.63*side,1.11,2.894),(.129,2.221,.145),tint=WALNUT)
@@ -269,7 +241,5 @@ def back_wall():
     door.box((-2.066,1.621,2.837),(1.257,.174,.069),tint=WALNUT)
     for x in (-2.531,-2.233,-1.91,-1.62):
         door.tube([(x,1.582,2.84),(x,1.568,2.762),(x,1.601,2.712)],.013,"Brass")
-    for i in range(3):
-        door.pad((-2.783,.52+i*.08,2.553),(.317,.056,.213),"Wool",
-                 ["9e5443","d6b28b","637580"][i],(0,.063*i,0),.33,20,10,.016)
+    blankets(door)
     door.finish()

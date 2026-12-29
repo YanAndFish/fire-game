@@ -7,6 +7,8 @@ from brass import brass_maps
 from wear import worn_wood
 from timber import timber_maps
 from roastery import coffee_maps
+from firestarters import paper_maps, bark_maps
+from upholstery import wool_maps
 
 
 def sin_wave(t,i):
@@ -39,6 +41,10 @@ def maps(cache):
         normal = np.dstack((-du*amp, -dv*amp, np.ones_like(h)))
         normal /= np.linalg.norm(normal,axis=-1,keepdims=True)
         save(name, normal*0.5 + 0.5, raw=True)
+
+    paper_maps(save, normals)
+    bark_maps(save, normals)
+    wool_maps(save, normals)
 
     image = bpy.data.images.load(str(ROOT/"art/pine.jpg"))
     # 颜色保留细纤维。法线图只取较宽的沟槽，远看时木板上的反光更连贯。
@@ -184,6 +190,11 @@ def materials(cache):
     material("Pewter","77757b",.29,.84)
     material("Brass", texture="brass.jpg", normal="brass-relief")
     material("Enamel",rough=.24)
+    material("Card", rough=.96, texture="card.jpg", normal="paper-fibers")
+    material("MatchPrint", rough=.94, texture="match-print.jpg", normal="paper-fibers")
+    material("Birch", rough=.91, texture="birch.jpg", normal="birch-peel")
+    material("Twill", rough=.96, texture="oatmeal.jpg", normal="herringbone")
+    material("Selvedge", rough=.96, texture="selvedge.jpg", normal="herringbone")
     material("Grounds",rough=.88)
     material("Stoneware",rough=.38,texture="glaze.jpg",normal="glaze-grain")
     material("Roast",rough=.53,texture="roasted.jpg",normal="roast-pores")
