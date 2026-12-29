@@ -15,7 +15,7 @@ import coffee
 import occlusion
 import room
 import stove
-from mesh import ROOT, PLAN, ANCHOR, empty, linear, xyz, Part
+from mesh import ROOT, PLAN, ANCHOR, empty, linear, xyz, Part, rng
 from materials import materials, cycles_tint
 
 
@@ -98,13 +98,17 @@ def build():
     room.room()
     room.seat()
     room.lanterns()
+    # 各区域独立取样，换一件室内道具时窗外的星光和浮冰留在原处。
+    rng.seed(5183)
     stove.stove()
     stove.chopping()
     stove.back_wall()
+    rng.seed(8625)
     coffee.counter()
     coffee.grinder()
     coffee.brewing()
     coffee.kettle()
+    rng.seed(19273)
     coast.sky_and_sea()
     coast.iceberg()
     coast.woods()

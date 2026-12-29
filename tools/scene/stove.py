@@ -2,8 +2,13 @@
 
 import math
 from math import cos, sin
+from fittings import front_door_handle, pull
+import hatchet
 from mesh import ANCHOR, TAU, Part, Vector, rng
 from room import wood_block, OAK, WALNUT
+from timber import firewood, trunk
+from firestarters import matchbox, birch_roll
+from upholstery import blankets
 
 ANGLE = -.65
 CENTER = (ANCHOR["StoveTop"][0],0,ANCHOR["StoveTop"][2])
@@ -11,33 +16,7 @@ CENTER = (ANCHOR["StoveTop"][0],0,ANCHOR["StoveTop"][2])
 
 def billets(part, start, end, radius, tint=1, split=False):
     """以同一轴线生成粗皮、切面和劈开的平面。"""
-    a,b = Vector(start), Vector(end)
-    axis = (b-a).normalized()
-    u = axis.orthogonal().normalized()
-    v = u.cross(axis)
-    n = 5 if split else 13
-    ends = [[],[]]
-    for i in range(n+1):
-        angle = TAU * i/n * (.251 if split else 1) + (math.pi*.717 if split else 0)
-        d = (u*cos(angle)+v*sin(angle)) * radius*rng.uniform(.92,1.05)
-        ends[0].append(a+d)
-        ends[1].append(b+d*rng.uniform(.92,1.028))
-    if not split:
-        for ring in ends:
-            ring[-1] = ring[0]
-    for i in range(n):
-        p,q,r,s = ends[0][i],ends[1][i],ends[1][i+1],ends[0][i+1]
-        part.batch("Bark").add([p,q,r,s],[(0,1,2,3)],tint,
-                               [(i/n,0),(i/n,1),((i+1)/n,1),((i+1)/n,0)])
-    for ring,c,sign in zip(ends,(a,b),(1,-1)):
-        scale = .45/radius
-        uv = [(.5+(p-c).dot(u)*scale,.5+(p-c).dot(v)*scale) for p in ring]
-        part.batch("EndGrain").add(ring+[c],[(i,i+1,n+1)[::sign] for i in range(n)],
-                                   tint,uv+[(.5,.5)])
-    if split:
-        for i,sign in ((0,1),(n,-1)):
-            part.batch("Pine").add([a,b,ends[1][i],ends[0][i]],[(0,1,2,3)[::sign]],
-                                   tint,[(0,0),(.45,0),(.45,.15),(0,.15)])
+    trunk(part,start,end,radius,tint,math.pi/2 if split else TAU,math.pi*.717)
 
 
 def slate(stove):
@@ -171,8 +150,9 @@ def stove():
     door.box((.447,.393,.004),(.786,.652,.005),"Glass",edge=0)
     for y in (.128,.66):
         door.rod((0,y-.07,0),(0,y+.07,0),.026,"Pewter",.43)
-    door.tube([(.872,.503,.043),(.89,.502,.108),(.89,.478,.12),(.89,.242,.12),
-               (.89,.225,.101),(.872,.221,.043)],.018,"Brass",n=14)
+    for y in (.2235,.5005):
+        door.rod((.872,y,.0375),(.872,y,.049),.026,"Iron",n=28)
+    pull(door,(.872,.362,.049),.277,.0135)
     door.finish()
     for i,(a,b,r) in enumerate((
             ((-.326,.604,.163),(.283,.576,.073),.127),
@@ -210,24 +190,11 @@ def chopping():
     billets(log,(0,0,0),(0,.313,0),.129)
     log.finish()
     axe = Part("Axe",(1.729,1.122,1.57),-.073)
-    axe.tube([(-.049,.007,0),(-.039,.012,0),(.025,.002,0),(.147,-.027,0),
-              (.303,-.109,0),(.451,-.154,0),(.59,-.19,0)],
-             [.028,.039,.036,.027,.024,.031,.032],"Pine",OAK,n=14)
-    axe.rod((.538,-.178,0),(.582,-.188,0),.034,"Pine",OAK)
-    # 斧刃比斧背更宽。两排浅色斜面形成磨亮的刃口。
-    for upper, lower, mat in (((.038,.049,-.127),(.045,.037,-.196),"Iron"),
-                            ((.045,.037,-.196),(.052,.023,-.237),"Iron"),
-                            ((.052,.023,-.237),(.087,.015,-.275),"Iron"),
-                            ((.087,.015,-.275),(.101,.001,-.302),"Pewter")):
-        verts = [(.534+dx*w,h,dz*d) for w,d,h in (upper,lower)
-                 for dx,dz in ((-1,-1),(-1,1),(1,1),(1,-1))]
-        faces = [(0,1,2,3),(7,6,5,4)] + [(i,i+4,4+(i+1)%4,(i+1)%4) for i in range(4)]
-        axe.batch(mat).add(verts,faces)
+    hatchet.haft(axe)
+    hatchet.head(axe)
     axe.finish()
     pile = Part("SplitLogs",(1.835,0,1.369))
-    for i in range(6):
-        x,y = [(-.11,.077),(0,.076),(.111,.067),(-.049,.158),(.065,.153),(.004,.241)][i]
-        billets(pile,(x,y,-.15),(x+rng.uniform(-.028,.028),y,.173),.107,split=True)
+    firewood(pile,0,split=True)
     pile.shadow((0,.001,0),.24,.32)
     pile.finish()
 
@@ -240,11 +207,8 @@ def back_wall():
             rack.box((x,.721,z),(.079,1.434,.077),"Iron")
     for h in (.107,.726,1.394):
         rack.box((2.588,h,2.523),(1.412,.077,.686),tint=OAK)
-    for row in range(6):
-        for i in range(6):
-            x = 2.072+i*.197+row%2*.052
-            y = .235+.18*(row%3)+.624*(row//3)
-            billets(rack,(x,y,rng.uniform(2.156,2.29)),(x,y,2.814),rng.uniform(.078,.102),rng.uniform(.52,1))
+    for base in (.1455,.7645):
+        firewood(rack,base)
     rack.shadow((2.571,.001,2.503),1.14,.701)
     rack.finish()
     tools = Part("SupplyBench")
@@ -255,38 +219,8 @@ def back_wall():
     tools.box((1.305,.818,2.54),(1.07,.065,.698),tint=OAK)
     tools.box((1.305,.31,2.54),(.932,.057,.557),tint=WALNUT)
     tools.finish()
-    matches = Part("Matchbox",(.991,.851,2.331),.17)
-    matches.box((0,.025,0),(.195,.049,.127),"Enamel","ddbd87")
-    matches.box((.028,.029,0),(.144,.056,.134),"Enamel","972e1d")
-    matches.box((.028,.03,-.068),(.118,.031,.002),"Bark")
-    for i in range(7):
-        z = (i-3)*.0155
-        matches.rod((-.096,.05,z),(-.029,.05,z),.005,"Pine",n=6)
-        matches.pad((-.088,.049,z),(.009,.008,.008),"Enamel","bc3323",n=7,steps=5)
-    matches.shadow((0,.001,0),.182,.112)
-    matches.finish()
-    tinder = Part("BirchRoll",(1.427,.926,2.422),-.41)
-    verts,uv,faces = [],[],[]
-    for i in range(163):
-        a = i*.175
-        r = .013+.00199*a
-        for end in (-1,1):
-            verts.append((r*cos(a),r*sin(a),.144*end+rng.uniform(-.007,.007)))
-            uv.append((i/162,end*.29))
-        if i:
-            k = i*2
-            faces.append((k-2,k-1,k+1,k))
-    # 桦皮卷的两面各用一套顶点，避免相反朝向的法线相互抵消。
-    for sign in (1,-1):
-        tinder.batch("Pine").add(verts,[face[::sign] for face in faces],"f2ebe3",uv)
-    for offset in (-.006,.006):
-        tinder.tube([(.073*cos(i*TAU/35),.073*sin(i*TAU/35),offset) for i in range(36)],
-                    .0045,"Wool","a07a4c",n=7)
-    for side in (-1,1):
-        tinder.tube([(side*.051*(1-cos(i*TAU/30)),.074+.03*sin(i*TAU/30)+.032*(1-cos(i*TAU/30)),0)
-                     for i in range(31)],.0045,"Wool","bf915b",n=6)
-    tinder.shadow((0,-.074,0),.142,.28)
-    tinder.finish()
+    matchbox()
+    birch_roll()
     door = Part("Entrance")
     for side in (-1,1):
         door.box((.63*side,1.11,2.894),(.129,2.221,.145),tint=WALNUT)
@@ -298,9 +232,7 @@ def back_wall():
         for i in range(5):
             door.rod(((i-2)*.232,y,2.816),((i-2)*.232,y,2.83),.015,"Iron",n=8)
     door.beam((-.486,.286,2.856),(.486,1.715,2.856),.116,.052,tint=WALNUT)
-    door.box((-.459,1.034,2.834),(.106,.242,.022),"Iron")
-    door.rod((-.459,1.079,2.82),(-.459,1.079,2.743),.022,"Brass")
-    door.rod((-.465,1.079,2.743),(-.286,1.079,2.743),.017,"Brass")
+    front_door_handle(door)
     for x in (-3.07,-1.15):
         for z in (2.34,2.76):
             door.shadow((x,.002,z),.171,.171)
@@ -309,7 +241,5 @@ def back_wall():
     door.box((-2.066,1.621,2.837),(1.257,.174,.069),tint=WALNUT)
     for x in (-2.531,-2.233,-1.91,-1.62):
         door.tube([(x,1.582,2.84),(x,1.568,2.762),(x,1.601,2.712)],.013,"Brass")
-    for i in range(3):
-        door.pad((-2.783,.52+i*.08,2.553),(.317,.056,.213),"Wool",
-                 ["9e5443","d6b28b","637580"][i],(0,.063*i,0),.33,20,10,.016)
+    blankets(door)
     door.finish()

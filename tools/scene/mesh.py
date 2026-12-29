@@ -51,12 +51,18 @@ class Batch:
         self.colors = []
         self.normals = []
 
-    def add(self, verts, faces, tint=1, uv=None, normals=None):
+    def add(self, verts, faces, tint=1, uv=None, normals=None, corner_uv=None):
         """将分片面索引转换到当前网格，允许逐顶点指定颜色。"""
         start = len(self.points)
         self.points.extend(xyz(point) for point in verts)
         self.faces.extend(tuple(start + i for i in face) for face in faces)
-        self.uv.extend(uv if uv is not None else [(0, 0)] * len(verts))
+        # 圆管两侧共用顶点和法线，接缝上的面角各自取贴图的左边或右边。
+        if corner_uv is not None:
+            self.uv.extend(corner_uv)
+        elif uv is not None:
+            self.uv.extend(uv[i] for face in faces for i in face)
+        else:
+            self.uv.extend([(0, 0)] * sum(map(len, faces)))
         self.colors.extend(tint if isinstance(tint, list) else [linear(tint)] * len(verts))
         self.normals.extend(map(xyz, normals) if normals is not None else [(0, 0, 0)] * len(verts))
 
@@ -66,9 +72,9 @@ class Batch:
         data.from_pydata(self.points, [], self.faces, shade_flat=False)
         data.update()
         data.materials.append(bpy.data.materials[material])
-        if material in ("Pine", "Rug", "Sky", "Wool", "Stone", "Slate", "EndGrain", "Bark", "Sea", "Flames", "Contact"):
+        if any(node.type == "TEX_IMAGE" for node in data.materials[0].node_tree.nodes):
             uv = data.uv_layers.new()
-            uv.data.foreach_set("uv", [v for loop in data.loops for v in self.uv[loop.vertex_index]])
+            uv.data.foreach_set("uv", [v for point in self.uv for v in point])
         if material not in ("Sky", "Flames", "Contact"):
             tint = data.color_attributes.new("Tint", type="BYTE_COLOR", domain="POINT")
             tint.data.foreach_set("color", [v for rgb in self.colors for v in (*rgb, 1)])
@@ -123,7 +129,11 @@ class Part:
                     corners[tuple(s), a] = len(verts)
                     verts.append(c + q @ Vector(pt))
                     normals.append(q @ Vector([sign if n == a else 0 for n in range(3)]))
-                    if mat == "Rug":
+                    if mat == "Brass":
+                        uv.append((pt[u]/.21+.5, pt[v]/size[v]+.5))
+                    elif mat == "Worktop":
+                        uv.append((pt[u]/size[u]+.5, pt[v]/size[v]+.5 if a == 1 else .17+pt[v]))
+                    elif mat == "Rug":
                         uv.append((pt[2]/size[2]+0.5, pt[0]/size[0]+0.5))
                     else:
                         uv.append((pt[u] / 2.23 + offset[0], pt[v] / 0.83 + offset[1]))
@@ -151,20 +161,38 @@ class Part:
         q = UP.rotation_difference(axis)
         c = Vector(center)
         verts, uv, faces = [], [], []
+        lengths = [0]
+        for p, t in zip(profile, profile[1:]):
+            lengths.append(lengths[-1]+math.dist(p,t))
+        repeats = max(1, round(max(r for r,_ in profile)*TAU/.26))
+        local = []
         for j, (r, h) in enumerate(profile):
             for i in range(n):
                 angle = TAU*i/n
                 radius = max(0.0001, r * (1 + wave * math.cos(angle * flutes)))
                 offset = Vector((math.cos(angle)*radius, h, math.sin(angle)*radius))
+                local.append(offset)
                 verts.append(c + q @ offset)
-                if mat == "EndGrain":
-                    uv.append((0.5 + offset.x * 1.23, 0.5 + offset.z * 1.23))
+            if not j:
+                continue
+            for i in range(n):
+                k, t = (j-1)*n+i, (j-1)*n+(i+1)%n
+                face = (k, k+n, t+n, t)
+                faces.append(face)
+                # 木盖和金属端面按平面展开，避免木纹或划痕挤到轴心。
+                flat = abs(h-profile[j-1][1]) < .45*abs(r-profile[j-1][0])
+                if flat or mat == "EndGrain":
+                    scale = 1.23 if mat == "EndGrain" else 3.84
+                    uv.extend((.5+local[f].x*scale,.5+local[f].z*scale) for f in face)
                 else:
-                    uv.append((i/n, h*1.8))
-                if j:
-                    k, t = (j-1)*n+i, (j-1)*n+(i+1)%n
-                    faces.append((k, k+n, t+n, t))
-        self.batch(mat).add(verts, faces, tint, uv)
+                    for col,row in ((i,j-1),(i,j),(i+1,j),(i+1,j-1)):
+                        if mat == "Pine":
+                            uv.append((.23+lengths[row]*1.4,col/n))
+                        elif mat == "Brass":
+                            uv.append((col/n*repeats,lengths[row]/lengths[-1]))
+                        else:
+                            uv.append((col/n, lengths[row]*2.4))
+        self.batch(mat).add(verts, faces, tint, corner_uv=uv)
 
     def rod(self, a, b, r, mat="Iron", tint=1, n=12, tip=None):
         """生成两端封闭的直杆，tip 指定另一端的半径。"""
@@ -178,6 +206,9 @@ class Part:
         """沿连续折线放样圆管。相邻截面共用朝向，弯曲处不会扭转。"""
         pts = [Vector(p) for p in path]
         verts, faces, uv = [], [], []
+        lengths = [0]
+        for a,b in zip(pts,pts[1:]):
+            lengths.append(lengths[-1]+(b-a).length)
         for j, center in enumerate(pts):
             axis = (pts[min(j+1,len(pts)-1)] - pts[max(j-1,0)]).normalized()
             u = axis.orthogonal().normalized() if j == 0 else (u - axis*u.dot(axis)).normalized()
@@ -185,11 +216,13 @@ class Part:
             for i in range(n):
                 size = r[j] if isinstance(r, list) else r
                 verts.append(center + size * (u*math.cos(TAU*i/n) + v*math.sin(TAU*i/n)))
-                uv.append((j/len(pts), i/n))
                 if j:
                     k, t = (j-1)*n+i, (j-1)*n+(i+1)%n
                     faces.append((k,k+n,t+n,t))
-        self.batch(mat).add(verts, faces, tint, uv)
+                    for col,row in ((i,j-1),(i,j),(i+1,j),(i+1,j-1)):
+                        fraction = lengths[row]/lengths[-1]
+                        uv.append((col/n,fraction) if mat == "Brass" else (fraction,col/n))
+        self.batch(mat).add(verts, faces, tint, corner_uv=uv)
 
     def pad(self, center, radii, mat, tint=1, rot=(0,0,0), exponent=1, n=14, steps=8, tuft=0):
         """用超椭球生成圆角软垫，tuft 控制表面的绒面起伏。"""

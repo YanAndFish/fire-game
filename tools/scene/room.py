@@ -1,7 +1,10 @@
 """木屋外壳、窗扇、座椅和固定照明。"""
 
 import math
+from fittings import pull, wall_lantern
 from mesh import Part, ANCHOR, PLAN, rng, TAU, Vector
+from timber import trunk
+from upholstery import armrest, cushion
 
 WALNUT = "9b674d"
 OAK = "d2af96"
@@ -17,7 +20,10 @@ def room():
             end = min(3.11, z+rng.uniform(1.47,3.59))
             if end > 2.78:
                 end = 3.11
-            shell.box((x,-.055,(end+z)*.5),(.218,.11,end-z-.002),tint=rng.choice(
+            # 从门口绕过地毯到炉前及手冲台的木板磨得更光滑。
+            path = (-2.47 < x < -1.35 or .74 < x < 1.8 or (abs(x) < .74 and end > 1.78))
+            finish = "Footpath" if path else "Floorboards"
+            shell.box((x,-.055,(end+z)*.5),(.218,.11,end-z-.002),finish,tint=rng.choice(
                 ("bc937e","bb8f78","b69181","ccaa94","aa806c")),edge=.005,grain=2)
             z = end
     shell.box((0,-.17,0),(7.15,.11,6.2),"Iron",edge=0)
@@ -25,18 +31,18 @@ def room():
     for i in range(11):
         y = i*.192+.096
         for side in (-1,1):
-            shell.box((side*3.52,y,0),(.21,.192,6.24),tint=rng.choice((WALNUT,"b98667","cd9674")),
+            shell.box((side*3.52,y,0),(.21,.192,6.24),"Cladding",tint=rng.choice((WALNUT,"b98667","cd9674")),
                       edge=.014)
-            shell.box((side*3.175,y,-3.07),(.71,.192,.18),tint=OAK,edge=.01)
-        shell.box((0,y,3.055),(7.19,.192,.195),tint="bd8c72",edge=.013)
+            shell.box((side*3.175,y,-3.07),(.71,.192,.18),"Cladding",tint=OAK,edge=.01)
+        shell.box((0,y,3.055),(7.19,.192,.195),"Cladding",tint="bd8c72",edge=.013)
     for i in range(13):
-        shell.box((0,2.19+.185*i,3.055),(7.12-.536*i,.185,.19),tint=OAK,edge=.012)
+        shell.box((0,2.19+.185*i,3.055),(7.12-.536*i,.185,.19),"Cladding",tint=OAK,edge=.012)
 
     for side in (-1,1):
         slope = -.68*side
         for i in range(22):
             x = side*(i+.5)*.164
-            shell.box((x,4.535+slope*x,0),(.198,.135,6.3),tint=rng.choice((WALNUT,"b68669","c69776")),
+            shell.box((x,4.535+slope*x,0),(.198,.135,6.3),"Cladding",tint=rng.choice((WALNUT,"b68669","c69776")),
                       edge=.008,rot=(0,0,math.atan(slope)))
         for z in (-2.91,-.85,1.33,2.9):
             shell.box((side*3.369,1.044,z),(.2,2.1,.207),tint=WALNUT,edge=.017)
@@ -75,9 +81,10 @@ def room():
     for y in (.037,.627,1.223):
         sash.box((.604,y,0),(1.109,.038 if y==.627 else .074,.083),tint=OAK)
     sash.box((.601,.632,0),(1.13,1.17,.004),"Glass",edge=0)
-    sash.box((1.158,.693,.053),(.057,.237,.018),"Brass")
-    sash.tube([(1.158,.778,.062),(1.111,.768,.12),(1.1,.735,.138),(1.1,.614,.138),
-               (1.125,.595,.122),(1.158,.6,.058)],.016,"Brass")
+    sash.box((1.166,.693,.05),(.05,.234,.008),"Brass",.68,edge=.003)
+    for y in (.593,.793):
+        sash.rod((1.166,y,.054),(1.166,y,.057),.0045,"Brass",n=16)
+    pull(sash,(1.166,.693,.054),.147,.0105)
     sash.finish()
     curtain = Part("Curtain",(-2.877,2.135,-2.745))
     verts, uv, faces = [], [], []
@@ -110,11 +117,11 @@ def seat():
     chair.shadow((0,.027,0),.914,.806)
     for side in (-1,1):
         x = side*.407
-        chair.beam((x,.023,-.451),(x,.646,-.303),.067,.076,tint="cf9e76",edge=.013)
-        chair.beam((x,.022,.523),(x,.735,.103),.073,.075,tint="cf9e76",edge=.011)
+        chair.beam((x,.023,-.451),(x,.637,-.305),.067,.076,tint="cf9e76",edge=.013)
+        chair.beam((x,.022,.523),(x,.668,.142),.073,.075,tint="cf9e76",edge=.011)
         chair.beam((x,.285,.47),(x,.346,-.416),.091,.075,tint=WALNUT)
         chair.beam((x,.213,.305),(x,1.038,.555),.064,.07,tint=OAK)
-        chair.pad((x,.667,-.012),(.066,.041,.464),"Pine",OAK,rot=(-.087,0,0),exponent=.37,n=28)
+        armrest(chair, side)
         for z in (-.335,.306):
             chair.rod((x,.359,z),(x+.042*side,.359,z),.014,"Brass",n=10)
         for z in (-.443,.506):
@@ -125,12 +132,12 @@ def seat():
         x = (i-3)*.104
         chair.beam((x,.33,.323),(x,1.036,.547),.081,.043,tint=WALNUT)
     chair.box((0,1.02,.536),(.861,.104,.066),tint=OAK,edge=.014)
-    chair.pad((0,.407,-.045),(.38,.109,.414),"Wool","e9d3b4",(.095,0,0),.46,52,26,.021)
-    chair.pad((0,.765,.321),(.388,.397,.133),"Wool","ebd8bf",(.327,0,0),.52,54,32,.025)
-    chair.pad((-.08,.608,.076),(.258,.178,.129),"Wool","637782",(.158,-.098,.089),.62,26,15,.03)
-    for side in (-1,1):
-        chair.tube([(side*.335,.444,-.367),(side*.336,.42,.214),(side*.34,.551,.283),
-                    (side*.347,1.014,.432)],.013,"Wool","bfaa96")
+    cushion(chair, (0,.412,-.052), (.372,.395,.099), (1.646,0,0),
+            "Twill", "f6e3be", "bd9f74")
+    cushion(chair, (0,.774,.345), (.368,.351,.109), (.307,0,0),
+            "Twill", "f6e3c6", "bd9f74", buttons=True)
+    cushion(chair, (-.057,.621,.109), (.239,.158,.112), (.241,-.085,.104),
+            "Selvedge", 1, "b9ac8f")
     chair.finish()
     stump = Part("SideStump",(.458,0,-.235))
     wood_block(stump, .55,.25,.024)
@@ -138,36 +145,15 @@ def seat():
 
 
 def wood_block(part, top, radius, base):
-    """在树墩表面放射状排布树皮和切面裂纹。"""
-    part.lathe((0,0,0),[(radius,base),(.96*radius,.184),(.92*radius,top)],"Bark",n=36)
-    part.lathe((0,0,0),[(radius*.929,top-.017),(radius*.93,top),(0,top)],"EndGrain",n=48)
-    for i in range(29):
-        a = i*TAU/29
-        dx,dz = math.cos(a),math.sin(a)
-        part.tube([(dx*radius,base,dz*radius),(dx*.95*radius,.221,dz*.95*radius),
-                   (dx*.92*radius,top-.009,dz*.92*radius)],[.028,.021,rng.uniform(.011,.025)],
-                  "Bark",rng.uniform(.51,1),n=5)
-        if i%5==0:
-            part.batch("Bark").add([(r*radius*math.cos(a+t),top+.0006,r*radius*math.sin(a+t))
-                                    for r,t in ((.94,-.011),(rng.uniform(.32,.7),.016),(.94,.019))],
-                                   [(0,1,2)],.4)
+    """在锯口中心留出放杯或立木段的平面。"""
+    trunk(part,(0,base,0),(0,top,0),radius,stump=True)
     part.shadow((0,base+.002,0),radius*1.73,radius*1.73)
 
 
 def lanterns():
     """两盏带护栏的壁灯照亮入口与劈柴区。"""
-    for name, yaw in (("wall",-math.pi/2),("entry",math.pi)):
-        lantern = Part(name.title()+"Lantern",PLAN["lights"][name]["position"],yaw)
-        lantern.box((0,0,-.373),(.16,.512,.055),tint=WALNUT)
-        lantern.tube([(0,.169,-.36),(0,.265,-.249),(0,.274,-.074),(0,.181,0)],.014)
-        lantern.pad((0,-.027,0),(.044,.074,.044),"Cloud",n=18,steps=9)
-        lantern.lathe((0,0,0),[(.024,-.154),(.076,-.122),(.083,-.068),(.083,.104),(.055,.131)],"JarGlass",n=24)
-        lantern.lathe((0,0,0),[(.086,-.069),(.095,-.067),(.095,-.057),(.086,-.054)],"Brass")
-        lantern.lathe((0,0,0),[(.119,.102),(.12,.119),(.108,.125),(.099,.161),(.078,.186),(.036,.204),(.031,.227),(0,.227)],"Brass")
-        for i in range(7):
-            x,z = .088*math.cos(i*TAU/7), .088*math.sin(i*TAU/7)
-            lantern.tube([(x,.118,z),(x,-.086,z),(.86*x,-.126,.86*z),(.58*x,-.151,.58*z),(0,-.157,0)],.005,"Iron",n=6)
-        lantern.finish()
+    wall_lantern("wall",-math.pi/2,3.415-PLAN["lights"]["wall"]["position"][0],WALNUT)
+    wall_lantern("entry",math.pi,2.9575-PLAN["lights"]["entry"]["position"][2],WALNUT)
     dial = Part("WallDial",ANCHOR["Thermometer"],-math.pi/2)
     dial.box((0,0,-.09),(.175,.52,.07),tint=WALNUT,edge=.019)
     dial.box((0,0,-.044),(.117,.461,.016),"Enamel","e8ca92")

@@ -191,3 +191,53 @@ test('四张 Cycles 参考图都不记录 Blender 工程路径', () => {
     assert.ok(!image.includes('Blender:File:'), name)
   }
 })
+
+test('墙板、地板、木家具和树墩切面使用各自的粗糙度贴图', () => {
+  const images = ['Cladding', 'Floorboards', 'Pine', 'EndGrain', 'Worktop', 'Footpath'].map(name => {
+    const material = model.materials.find((entry: { name: string }) => entry.name === name)
+    const index = material.pbrMetallicRoughness.metallicRoughnessTexture.index
+    return model.textures[index].source
+  })
+  assert.equal(new Set(images).size, images.length)
+})
+
+test('黄铜使用颜色、金属度与粗糙度、法线三张独立贴图', () => {
+  const brass = model.materials.find((entry: { name: string }) => entry.name === 'Brass')
+  const pbr = brass.pbrMetallicRoughness
+  const sources = [pbr.baseColorTexture, pbr.metallicRoughnessTexture, brass.normalTexture]
+    .map(texture => model.textures[texture.index].source)
+  assert.equal(new Set(sources).size, 3)
+  assert.ok((pbr.metallicFactor ?? 1) > 0.8)
+})
+
+test('树墩边几放杯处平稳，外围木面有实际起伏', () => {
+  const top = positions('SideStump_EndGrain').filter(([, y]) => y > 0.5)
+  const heights = top.filter(([x, , z]) => Math.hypot(x, z) > 0.10).map(([, y]) => y)
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.005)
+  // 杯足之外多留一厘米放置余量。
+  const foot = positions('Cup_Stoneware').filter(([, y]) => y < 0.001)
+  const radius = Math.max(...foot.map(([x, , z]) => Math.hypot(x, z)))
+  const support = top.filter(([x, , z]) => Math.hypot(x, z) < radius + 0.01)
+  assert.ok(support.length > 1)
+  for (const [, y] of support) assert.ok(Math.abs(y - plan.anchors.SideTable[1]) < 0.0001)
+})
+
+test('咖啡豆留在罐底和玻璃内壁以内', () => {
+  for (const [x, y, z] of positions('BeanJar_Roast')) {
+    const radius = Math.hypot(x, z)
+    // 玻璃罐的内底在外缘分两段向上弯曲。
+    const floor = Math.max(0.009, 0.009 + 0.4 * (radius - 0.057), 0.011 + 4 / 3 * (radius - 0.062))
+    assert.ok(radius < 0.065 && y >= floor)
+  }
+})
+
+test('火柴盒的纸板和印刷面都有纤维纹理和哑光表面', () => {
+  for (const name of ['Matchbox_Card', 'Matchbox_MatchPrint']) {
+    const primitive = model.meshes[node(name).mesh].primitives[0]
+    const { pbrMetallicRoughness: surface, normalTexture } = model.materials[primitive.material]
+    assert.equal(surface.metallicFactor, 0)
+    assert.ok(surface.roughnessFactor >= 0.9)
+    assert.ok(surface.baseColorTexture && normalTexture)
+    assert.ok(primitive.attributes.TEXCOORD_0 !== undefined)
+  }
+})

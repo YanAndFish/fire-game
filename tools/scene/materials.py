@@ -3,6 +3,12 @@
 import bpy
 import numpy as np
 from mesh import ROOT, linear
+from brass import brass_maps
+from wear import worn_wood
+from timber import timber_maps
+from roastery import coffee_maps
+from firestarters import paper_maps, bark_maps
+from upholstery import wool_maps
 
 
 def sin_wave(t,i):
@@ -36,28 +42,31 @@ def maps(cache):
         normal /= np.linalg.norm(normal,axis=-1,keepdims=True)
         save(name, normal*0.5 + 0.5, raw=True)
 
+    paper_maps(save, normals)
+    bark_maps(save, normals)
+    wool_maps(save, normals)
+
     image = bpy.data.images.load(str(ROOT/"art/pine.jpg"))
     # 颜色保留细纤维。法线图只取较宽的沟槽，远看时木板上的反光更连贯。
     wood = np.array(image.pixels[:]).reshape(image.size[1],image.size[0],4)[:,:,:3]**2.2
-    save("timber", wood * (wood[:,:,:1]*1.32)**1.8)
+    timber = wood * (wood[:,:,:1]*1.32)**1.8
+    save("timber", timber)
     image.scale(896,448)
     grain = np.array(image.pixels[:]).reshape(448,896,4)[:,:,1]
     bpy.data.images.remove(image)
-    normals("grain", grain, 2.85)
-    save("rough", np.repeat((0.63-grain[:,:,None]*0.37)[::2,::2],3,axis=2), raw=True)
+    normals("grain", grain, 1.43)
+    # 墙板保留干燥的木纤维，地板和上油的家具沿纹路反光。
+    for name, base in (("Cladding", .79), ("Floorboards", .62), ("Pine", .54)):
+        rough = base + (.57 - grain[::2,::2]) * .35
+        save(name, np.repeat(rough[...,None], 3, axis=2), raw=True)
+    worn_wood(save, timber, grain, counter=True)
+    worn_wood(save, timber, grain, counter=False)
+    brass_maps(save, normals)
 
     y, x = np.mgrid[-1:1:512j,-1:1:512j]
-    radius = np.hypot(x-0.08, y+0.12) + 0.019*np.cos(x*12+y*4) + 0.006*np.sin(y*31-x*17)
-    rings = np.sin(radius*213 + np.sin(radius*35)*1.88)
+    timber_maps(save, normals)
     grain = rng.normal(0,0.055,x.shape)
-    # 径向细裂从边缘向心收窄，断面中心保留完整年轮。
-    knots = .84-.38*np.maximum(0,rings)**3+grain
-    for i in range(13):
-        angle = 2.4*i
-        along = x*np.cos(angle)+y*np.sin(angle)
-        across = y*np.cos(angle)-x*np.sin(angle)+.009*np.sin(31*along+i)
-        knots -= .56*np.clip((along-.25-.04*(i%9))*2,0,1)*np.exp(-8000*across**2)
-    save("rings",knots[...,None]*[.78,.45,.218])
+    coffee_maps(save, normals)
     textiles = grain*2 + 0.06*np.cos(x*341+y*130) * np.cos(y*195-x*54)
     loops = sum(np.sin(236*(x*sin_a+y*cos_a)+np.sin(60*x+44*y))
                 for sin_a,cos_a in [(1,.13),(.35,1),(-.65,.76)])
@@ -75,14 +84,16 @@ def maps(cache):
     save("granite", (0.24+stone)[...,None]*[.78,.92,1.08])
     normals("rock", stone, 3.1)
     save("slate",(.12+stone*.32)[...,None]*[.75,.81,.92])
-    splits = np.sin(56*x+1.7*np.sin(8*y+5*np.cos(17*x))+.42*np.sin(y*31+x*17))
-    bark = .17 + .46*stone + .055*np.sin(171*x+2*np.cos(13*y+x*3)) - .128*splits**16
-    save("bark",bark[...,None]*[1,.669,.482])
-    normals("bark-grooves", bark, 3.1)
     # x 和 y 的跨度都是 2。整倍数的半周期使相邻贴图的波峰接在一起。
-    wave = sum(np.cos(np.pi * (x*round(rng.uniform(-4,4)) + y*round(rng.uniform(5,57))) + rng.random()*6)
+    wave = sum(np.cos(np.pi * (x*round(rng.uniform(-23,23)) + y*round(rng.uniform(8,68))) + rng.random()*6)
                for _ in range(18)) / 18
-    normals("waves", wave, 0.44)
+    # 顺风方向的波长较短。随机相位让波峰时断时续，叠在较长的涌浪上。
+    wind = np.random.default_rng(291).standard_normal(wave.shape)
+    freq = np.fft.fftfreq(len(wave))*len(wave)
+    radius = np.hypot(freq[:,None], freq[None,:]*2.36)
+    spectrum = np.exp(-((radius-35)/26)**2)
+    ripples = np.fft.ifft2(np.fft.fft2(wind)*spectrum).real
+    normals("waves", .32*wave + 1.9*ripples, 1.24)
     # 每束火焰有独立的弯折和焰心，叠在两片有间距的炉内平面上。
     v = (y+1)*.5
     flame = np.zeros_like(x)
@@ -136,8 +147,16 @@ def materials(cache):
                 tree.links.new(tex.outputs["Color"],p.inputs["Base Color"])
             if alpha == "map":
                 tree.links.new(tex.outputs["Alpha"],p.inputs["Alpha"])
-        if name == "Pine":
-            tree.links.new(picture(cache/"rough.png",True).outputs["Color"],p.inputs["Roughness"])
+        if name in ("Pine", "Cladding", "Floorboards", "Footpath", "Worktop"):
+            tree.links.new(picture(cache/(name+".png"),True).outputs["Color"],p.inputs["Roughness"])
+        if name == "Brass":
+            finish = picture(cache/"brass-finish.png", True)
+            channels = tree.nodes.new("ShaderNodeSeparateColor")
+            tree.links.new(finish.outputs["Color"],channels.inputs["Color"])
+            tree.links.new(channels.outputs["Green"],p.inputs["Roughness"])
+            tree.links.new(channels.outputs["Blue"],p.inputs["Metallic"])
+        if name == "EndGrain":
+            tree.links.new(picture(cache/"saw-rough.png",True).outputs["Color"],p.inputs["Roughness"])
         if normal:
             n = tree.nodes.new("ShaderNodeNormalMap")
             n.inputs["Strength"].default_value = 0.29 if name == "Slate" else 0.75
@@ -152,23 +171,33 @@ def materials(cache):
         if isinstance(alpha,float):
             p.inputs["Alpha"].default_value = alpha
 
-    material("Pine", texture="timber.jpg", normal="grain")
+    for name in ("Pine", "Cladding", "Floorboards"):
+        material(name, texture="timber.jpg", normal="grain")
+    for name in ("Footpath", "Worktop"):
+        material(name, texture=name+".jpg", normal="grain")
     material("Rug", texture="rug.jpg", normal="nap")
     material("Wool", texture="fleece.jpg", normal="nap")
-    material("Bark", texture="bark.jpg", normal="bark-grooves")
+    material("Bark", rough=.9, texture="bark.jpg", normal="bark-grooves")
     material("Slate",texture="slate.jpg",rough=.46,normal="rock")
     material("Leather","6f4027",rough=.56)
     material("Stone", texture="granite.jpg", normal="rock")
-    material("EndGrain", texture="rings.jpg")
+    material("EndGrain", rough=.66, texture="rings.jpg", normal="saw")
     material("Sky","000000",texture="polar-sky.jpg",glow=.76)
     material("Sea","0a2146",.21,.57,normal="waves")
     material("Fir")
     material("Ice",rough=.33)
     material("Iron","292831",.41,.63)
     material("Pewter","77757b",.29,.84)
-    material("Brass","e39b55",.28,.81)
+    material("Brass", texture="brass.jpg", normal="brass-relief")
     material("Enamel",rough=.24)
+    material("Card", rough=.96, texture="card.jpg", normal="paper-fibers")
+    material("MatchPrint", rough=.94, texture="match-print.jpg", normal="paper-fibers")
+    material("Birch", rough=.91, texture="birch.jpg", normal="birch-peel")
+    material("Twill", rough=.96, texture="oatmeal.jpg", normal="herringbone")
+    material("Selvedge", rough=.96, texture="selvedge.jpg", normal="herringbone")
     material("Grounds",rough=.88)
+    material("Stoneware",rough=.38,texture="glaze.jpg",normal="glaze-grain")
+    material("Roast",rough=.53,texture="roasted.jpg",normal="roast-pores")
     material("Paper",rough=.97,alpha=.932)
     material("JarGlass","b9e4f2",.16,.46,alpha=.237)
     material("Cloud","ffde9c",glow=2.75)
