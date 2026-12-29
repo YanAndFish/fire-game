@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Mesh, type Object3D, type PerspectiveCamera, Vector3 } from 'three'
+import { Box3, MathUtils, Matrix4, Mesh, type Object3D, type PerspectiveCamera, Vector3 } from 'three'
 import { SEAT_COLLIDER } from '../seating/seat.ts'
 import plan from '../view/cabin.json' with { type: 'json' }
 import { readColliders } from '../world/collision.ts'
@@ -7,6 +7,17 @@ const AXES = ['x', 'y', 'z'] as const
 const SURFACE_GAP = 0.015
 const colliders = readColliders(plan.colliders)
 for (const collider of colliders) collider.bounds.expandByScalar(SURFACE_GAP)
+// 坐姿相机位于椅子的行走范围内，手里的杯子只需要越过两边的扶手。
+const seatedChair = colliders.find(({ name }) => name === SEAT_COLLIDER)!.bounds.clone()
+seatedChair.max.y = 0.73 + SURFACE_GAP
+
+/** 杯柄越过右扶手后再放低杯子。坐姿下的边桌位于椅子右侧。 */
+export function lowerCupOverArmrest(cup: Object3D, table: Vector3) {
+  const handleReach = 0.115
+  const progress = MathUtils.smoothstep(cup.position.x, seatedChair.max.x + handleReach, table.x)
+  const height = MathUtils.lerp(seatedChair.max.y, table.y, progress)
+  cup.position.y = Math.max(cup.position.y, height)
+}
 
 /** 读取器具在自身坐标系内的范围，包括壶嘴、杯柄和盖子。 */
 function readBounds(prop: Object3D): Box3 {
@@ -59,9 +70,8 @@ export function createHandClearance(prop: Object3D, camera: PerspectiveCamera) {
 
     let fraction = 1
     for (const { name, bounds } of colliders) {
-      // 坐下时相机位于椅子的行走碰撞范围内。
-      if (seated && name === SEAT_COLLIDER) continue
-      fraction = firstContact(offsets, eye, bounds, fraction)
+      const obstacle = seated && name === SEAT_COLLIDER ? seatedChair : bounds
+      fraction = firstContact(offsets, eye, obstacle, fraction)
     }
     if (fraction < 1) {
       prop.parent?.worldToLocal(eye)

@@ -19,6 +19,7 @@ function createView() {
   ]) {
     const part = new Group()
     part.name = name
+    if (name === 'SideTable') part.position.fromArray(plan.anchors.SideTable)
     model.add(part)
   }
   const kettle = new Mesh(new BoxGeometry(0.37, 0.245, 0.22).translate(0, 0.1225, 0))
@@ -84,4 +85,31 @@ test('提着水壶走近炉门时壶嘴留在炉外', () => {
 
 test('端着咖啡走近炉门时杯身留在炉外', () => {
   checkApproach('Stove', 'cup', [2.015, 1.53, 0.44], 0.06, -0.31)
+})
+
+test('坐下看向边桌时，手里的杯底高于木扶手', () => {
+  const { camera, cup, effects } = createView()
+  camera.position.fromArray(plan.cameras.seat.position)
+  camera.lookAt(new Vector3().fromArray(plan.anchors.SideTable))
+  const state = createSimulation()
+  effects.update({ ...state, seated: true, brew: { ...state.brew, cup: 'hand' } }, 0.025)
+  assert.ok(new Box3().setFromObject(cup).min.y > 0.73)
+  effects.dispose()
+})
+
+test('从座位把杯子放到树墩上时，杯底越过扶手后才落到桌面', () => {
+  const { camera, cup, effects } = createView()
+  const table = new Vector3().fromArray(plan.anchors.SideTable)
+  camera.position.fromArray(plan.cameras.seat.position)
+  camera.lookAt(table)
+  const state = { ...createSimulation(), seated: true }
+  effects.update({ ...state, brew: { ...state.brew, cup: 'hand' } }, 0.025)
+  const placing = { ...state, brew: { ...state.brew, cup: 'side-table' as const } }
+  for (let i = 0; i < 48; i++) {
+    effects.update(placing, 0.025)
+    const bounds = new Box3().setFromObject(cup)
+    if (bounds.min.x < 0.12) assert.ok(bounds.min.y > 0.73)
+  }
+  assert.ok(cup.position.distanceTo(table) < 0.001)
+  effects.dispose()
 })

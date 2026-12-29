@@ -3,7 +3,7 @@ import {
   getCabinFeedback, type SimulationEvent, type SimulationState,
 } from '../simulation/index.ts'
 import { BREW_ML } from '../simulation/state.ts'
-import { createHandClearance } from './hand-clearance.ts'
+import { createHandClearance, lowerCupOverArmrest } from './hand-clearance.ts'
 import { createCoffeeSound, type CoffeeAudio } from './sound.ts'
 import { createSteam, createWaterStream } from './water.ts'
 
@@ -222,6 +222,7 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
         cup.quaternion.slerp(desiredRotation, ease)
         cup.scale.lerp(cupScale, ease)
         if (holdingCup) clearCup(state.seated)
+        else if (state.seated && brew.cup === 'side-table') lowerCupOverArmrest(cup, sideTable)
       }
 
       const holdingKettle = state.kettle.location === 'hand'
