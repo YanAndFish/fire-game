@@ -4,6 +4,7 @@ import bpy
 import numpy as np
 from mesh import ROOT, linear
 from brass import brass_maps
+from finishes import finishes
 from wear import worn_wood
 from timber import timber_maps
 from roastery import coffee_maps
@@ -44,7 +45,7 @@ def maps(cache):
 
     paper_maps(save, normals)
     bark_maps(save, normals)
-    wool_maps(save, normals)
+    wool_maps(save)
 
     image = bpy.data.images.load(str(ROOT/"art/pine.jpg"))
     # 颜色保留细纤维。法线图只取较宽的沟槽，远看时木板上的反光更连贯。
@@ -56,12 +57,13 @@ def maps(cache):
     bpy.data.images.remove(image)
     normals("grain", grain, 1.43)
     # 墙板保留干燥的木纤维，地板和上油的家具沿纹路反光。
-    for name, base in (("Cladding", .79), ("Floorboards", .62), ("Pine", .54)):
+    for name, base in (("Cladding", .71), ("Floorboards", .53), ("Pine", .42)):
         rough = base + (.57 - grain[::2,::2]) * .35
         save(name, np.repeat(rough[...,None], 3, axis=2), raw=True)
     worn_wood(save, timber, grain, counter=True)
     worn_wood(save, timber, grain, counter=False)
     brass_maps(save, normals)
+    finishes(save, normals)
 
     y, x = np.mgrid[-1:1:512j,-1:1:512j]
     timber_maps(save, normals)
@@ -72,7 +74,6 @@ def maps(cache):
                 for sin_a,cos_a in [(1,.13),(.35,1),(-.65,.76)])
     textiles += .041*loops
     save("fleece", (0.69+textiles)[...,None]*[1,0.92,0.83])
-    normals("nap", textiles,2.81)
     stone = grain*1.9
     for size in (8,16,32,64,128):
         noise = rng.normal(0,.049,(size,size))
@@ -125,7 +126,7 @@ def materials(cache):
         """贴图与直接配色二选一。glow 给灯罩及天空提供亮度。"""
         mat = bpy.data.materials.new(name)
         mat.use_nodes = True
-        mat.use_backface_culling = name not in ("Paper","Sky","Flames","Glass","Sea","Wool","Ice","Fir")
+        mat.use_backface_culling = name not in ("Paper","Sky","Flames","Glass","WindowGlass","Sea","Wool","Linen","Ice","Fir","Steel")
         tree = mat.node_tree
         p = tree.nodes.get("Principled BSDF")
         p.inputs["Base Color"].default_value = (*linear(color),1)
@@ -149,8 +150,11 @@ def materials(cache):
                 tree.links.new(tex.outputs["Alpha"],p.inputs["Alpha"])
         if name in ("Pine", "Cladding", "Floorboards", "Footpath", "Worktop"):
             tree.links.new(picture(cache/(name+".png"),True).outputs["Color"],p.inputs["Roughness"])
-        if name == "Brass":
-            finish = picture(cache/"brass-finish.png", True)
+        if name in ("Brass","Iron","Pewter","Steel","Enamel","Stoneware","Clay","Leather",
+                    "Wool","Rug","Slate","Linen","Twill","Selvedge"):
+            prefix = {"Brass":"brass","Selvedge":"Twill"}.get(name,name)
+            normal = normal or prefix+"-normal"
+            finish = picture(cache/(prefix+"-finish.png"), True)
             channels = tree.nodes.new("ShaderNodeSeparateColor")
             tree.links.new(finish.outputs["Color"],channels.inputs["Color"])
             tree.links.new(channels.outputs["Green"],p.inputs["Roughness"])
@@ -159,7 +163,7 @@ def materials(cache):
             tree.links.new(picture(cache/"saw-rough.png",True).outputs["Color"],p.inputs["Roughness"])
         if normal:
             n = tree.nodes.new("ShaderNodeNormalMap")
-            n.inputs["Strength"].default_value = 0.29 if name == "Slate" else 0.75
+            n.inputs["Strength"].default_value = 0.92 if name in ("Pine","Cladding","Footpath","Floorboards","Worktop") else 0.75
             tree.links.new(picture(cache/(normal+".png"),True).outputs["Color"], n.inputs["Color"])
             tree.links.new(n.outputs["Normal"], p.inputs["Normal"])
         if glow:
@@ -175,10 +179,11 @@ def materials(cache):
         material(name, texture="timber.jpg", normal="grain")
     for name in ("Footpath", "Worktop"):
         material(name, texture=name+".jpg", normal="grain")
-    material("Rug", texture="rug.jpg", normal="nap")
-    material("Wool", texture="fleece.jpg", normal="nap")
+    material("Rug", texture="rug.jpg")
+    material("Wool", texture="fleece.jpg")
+    material("Linen")
     material("Bark", rough=.9, texture="bark.jpg", normal="bark-grooves")
-    material("Slate",texture="slate.jpg",rough=.46,normal="rock")
+    material("Slate",texture="slate.jpg")
     material("Leather","6f4027",rough=.56)
     material("Stone", texture="granite.jpg", normal="rock")
     material("EndGrain", rough=.66, texture="rings.jpg", normal="saw")
@@ -186,23 +191,28 @@ def materials(cache):
     material("Sea","0a2146",.21,.57,normal="waves")
     material("Fir")
     material("Ice",rough=.33)
-    material("Iron","292831",.41,.63)
-    material("Pewter","77757b",.29,.84)
+    material("Iron",texture="casting.jpg")
+    material("Steel","c2c6ce")
+    material("Pewter","a4a1a0")
     material("Brass", texture="brass.jpg", normal="brass-relief")
-    material("Enamel",rough=.24)
+    material("Enamel")
+    material("Clay")
+    material("Ink","29251e",.58)
     material("Card", rough=.96, texture="card.jpg", normal="paper-fibers")
     material("MatchPrint", rough=.94, texture="match-print.jpg", normal="paper-fibers")
     material("Birch", rough=.91, texture="birch.jpg", normal="birch-peel")
-    material("Twill", rough=.96, texture="oatmeal.jpg", normal="herringbone")
-    material("Selvedge", rough=.96, texture="selvedge.jpg", normal="herringbone")
+    material("Twill", rough=.96, texture="oatmeal.jpg")
+    material("Selvedge", rough=.96, texture="selvedge.jpg")
     material("Grounds",rough=.88)
     material("Stoneware",rough=.38,texture="glaze.jpg",normal="glaze-grain")
     material("Roast",rough=.53,texture="roasted.jpg",normal="roast-pores")
-    material("Paper",rough=.97,alpha=.932)
-    material("JarGlass","b9e4f2",.16,.46,alpha=.237)
-    material("Cloud","ffde9c",glow=2.75)
+    material("Paper",rough=.97,normal="paper-fibers",alpha=.98)
+    material("JarGlass","deeee9",.078,alpha=.084)
+    material("Bulb","ffedcf",.052,alpha=.055)
+    material("Filament","ffb749",glow=18)
     material("Ember","f8370c",glow=1.95)
-    material("Glass","99bee8",.12,.5,alpha=.045)
+    material("Glass","a6b7ca",.165,alpha=.12)
+    material("WindowGlass","d5e6ff",.055,alpha=.036)
     material("Contact","000000",texture="shade.png",alpha="map")
     material("Flames",texture="flame.png",glow=3.27,alpha="map")
 

@@ -7,9 +7,10 @@ from fittings import bend, desk_lamp
 from mesh import ANCHOR, TAU, Part, Vector, linear
 from room import WALNUT, OAK
 from roastery import pile
+from sink import basin, faucet
 
 CREAM = "fff0d4"
-GLAZE = "e6d3b5"
+GLAZE = "779ccb"
 TOP = .93
 
 
@@ -32,15 +33,15 @@ def papers(part, origin, count):
                 if j:
                     k,t = 1+(j-1)*n+i,1+(j-1)*n+(i+1)%n
                     faces.append((k,k+n,t+n,t))
-        part.batch("Paper").add(verts,faces,colors)
+        part.batch("Paper").add(verts,faces,colors,[((v.x-c.x)*17,(v.z-c.z)*17) for v in verts])
 
 
 def mug():
     """做一只粗陶杯。杯沿承托滤杯，内壁贴住能随注水量升降的液面。"""
     cup = Part("Cup",ANCHOR["CupRest"],1.14)
-    profile = [(0,.004),(.041,.004),(.044,.002),(.045,0),(.05,0),(.052,.002),
-               (.052,.006),(.054,.009),(.057,.012),(.059,.016),(.061,.022),
-               (.062,.032),(.062,.05),(.061,.082),(.061,.105),(.0615,.114),
+    profile = [(0,.004),(.041,.004),(.044,.002),(.045,0),(.053,0),(.057,.002),
+               (.059,.007),(.065,.011),(.066,.013),(.068,.016),(.069,.022),
+               (.07,.032),(.069,.05),(.065,.082),(.0615,.105),(.061,.114),
                (.062,.118),(.0615,.12),(.0605,.1215),(.059,.122),(.057,.1215),
                (.0555,.12),(.055,.118),(.055,.11),(.055,.034),(.054,.025),
                (.051,.02),(.046,.017),(.038,.015),(0,.015)]
@@ -50,15 +51,16 @@ def mug():
         for i in range(80):
             a = TAU*i/80
             mark = .49+.15*cos(9*a)+.23*sin(5*a)+.13*cos(23*a)
-            if h<=.012:
+            if h<=.011:
                 tone = Vector(linear("ae7950"))*(.79+.38*mark)
             else:
                 wear = max(0,(h-.116)/.006)*mark
                 tone = Vector(linear(GLAZE)).lerp(Vector(linear("97582d")),wear)
             colors.append(tuple(tone))
-    cup.lathe((0,0,0),profile,"Stoneware",colors,n=80)
-    path = bend((.058,.099,0),(.089,.107,0),(.105,.094,0),(.105,.074,0))
-    path += bend(path[-1],(.105,.052,0),(.083,.033,0),(.058,.033,0))[1:]
+    cup.lathe((0,0,0),profile[:8],"Clay",colors[:8*80],n=80)
+    cup.lathe((0,0,0),profile[7:],"Stoneware",colors[7*80:],n=80)
+    path = bend((.058,.099,0),(.094,.113,0),(.112,.099,0),(.112,.075,0))
+    path += bend(path[-1],(.112,.053,0),(.093,.036,0),(.064,.033,0))[1:]
     cup.tube(path,[.008+.004*(2*i/24-1)**6 for i in range(25)],"Stoneware",GLAZE,n=20)
     cup.finish()
     liquid = Part("CoffeeInCup",(0,.103,0),parent=cup)
@@ -121,49 +123,53 @@ def brewing():
 
 
 def kettle_handle(pot):
-    """两道弯臂从壶壁向外伸出，在木柄两端收进铜箍。"""
-    axis = Vector((.02,-.1,0)).normalized()
-    top, bottom = Vector((.163,.147,0)), Vector((.183,.047,0))
-    for x,y,grip,control,sign in ((.0875,.146,top,(.136,.154,0),1),
-                                  (.104,.041,bottom,(.147,.048,0),-1)):
-        boss = Vector((x,y,0))
-        normal = Vector((1,.163,0)).normalized()
-        pot.lathe(boss,[(.016,0),(.017,.004),(.017,.006),(.015,.008),(.01,.012),
-                  (.009,.016),(.009,.019),(.006,.019)],"Brass",.8,32,normal)
-        arm = bend(boss+normal*.018,control,grip-axis*(sign*.042),grip,18)
-        pot.tube(arm,.007,"Brass",n=18)
-        pot.lathe(grip,[(.007,-.003),(.011,-.002),(.015,0),(.016,.003),
-                  (.016,.007),(.015,.008),(.014,.008)],"Brass",.86,32,axis*sign)
-    pot.lathe(top,[(.014,.007),(.016,.008),(.017,.011),(.017,.016),(.0155,.036),
-              (.015,.053),(.016,.073),(.017,.084),(.017,.091),(.016,.094),(.014,.095)],
-              "Pine","bb8258",n=36,axis=axis)
+    """从壶肩伸出一个铆接铜座。木柄下端悬空，指节和热壶壁之间留出空隙。"""
+    boss = Vector((.076,.163,0))
+    axis = Vector((1,.205,0)).normalized()
+    pot.lathe(boss,[(.022,-.006),(.023,.001),(.022,.005),(.016,.008),(.01,.012)],
+              "Brass",.8,40,axis)
+    elbow = bend(boss+axis*.009,(.111,.176,0),(.124,.187,0),(.135,.166,0),18)
+    pot.tube(elbow,.009,"Brass",n=28)
+    grip = elbow[-1]
+    direction = Vector((.051,-.106,0)).normalized()
+    pot.lathe(grip,[(.009,-.019),(.012,-.017),(.013,-.015),(.013,-.01),
+              (.016,-.009),(.018,-.004),(.017,.001)],"Brass",1,36,direction)
+    pot.lathe(grip,[(.012,-.005),(.017,-.002),(.019,.002),(.02,.008),(.019,.017),
+              (.017,.048),(.018,.085),(.019,.103),(.018,.109),(.016,.113),(.009,.115),(0,.115)],
+              "Pine","c68d61",n=44,axis=direction)
 
 
 def gooseneck(pot):
-    """从低位接头放样中空壶嘴。水流从卷边中央的锚点流出。"""
-    base = Vector((-.102,.057,0))
-    normal = Vector((-1,.163,0)).normalized()
-    pot.lathe(base,[(.021,0),(.022,.004),(.022,.006),(.02,.008),(.017,.01),
-              (.015,.014),(.014,.016),(.012,.016)],"Brass",.85,36,normal)
-    path = bend(base+normal*.015,(-.147,.064,0),(-.146,.1,0),(-.151,.136,0),20)
-    path += bend(path[-1],(-.156,.172,0),(-.162,.213,0),(-.193,.213,0),20)[1:]
-    sizes = [.008+.005*(1-t)**6+.001*t**7 for t in (i/40 for i in range(41))]
-    pot.tube(path,sizes,"Brass",n=24)
-    # 内壁的面朝向管腔，从壶嘴向里看能看到弯管的背面。
-    verts, faces = [], []
+    """用沿弧线逐渐收窄的内外两层管壁围出壶嘴。斜切口的长轴朝前。"""
+    base = Vector((-.102,.053,0))
+    axis = Vector((-1,.205,0)).normalized()
+    pot.lathe(base,[(.017,-.004),(.017,.001),(.016,.004),(.012,.006),(.01,.009)],
+              "Brass",.8,36,axis)
+    path = bend(base+axis*.006,(-.149,.065,0),(-.139,.124,0),(-.151,.174,0),28)
+    path += bend(path[-1],(-.158,.204,0),(-.171,.219,0),(-.193,.213,0),24)[1:]
+    n = 32
+    verts, uv, faces = [],[],[]
     for j,point in enumerate(path):
+        t = j/(len(path)-1)
         tangent = (path[min(j+1,len(path)-1)]-path[max(j-1,0)]).normalized()
-        across = Vector((-tangent.y,tangent.x,0))
-        for i in range(16):
-            angle = TAU*i/16
-            verts.append(point+(sizes[j]-.0018)*(across*sin(angle)+Vector((0,0,cos(angle)))))
+        across = Vector((tangent.y,-tangent.x,0))
+        radius = .0076+.003*(1-t)**4+.0011*t**8
+        for i in range(n):
+            a = TAU*i/n
+            # 上唇较短，最后几圈的顶点沿管轴滑向壶身。
+            radial = across*cos(a) + Vector((0,0,sin(a)))
+            verts.append(point+radius*radial-tangent*(.0095*cos(a)*t**16))
             if j:
-                k,t = (j-1)*16+i,(j-1)*16+(i+1)%16
-                faces.append((k,t,t+16,k+16))
-    pot.batch("Iron").add(verts,faces,.28)
-    pot.lathe(path[-1],[(.0085,-.002),(.0094,-.0015),(.0096,-.0005),(.0093,.0001),
-              (.0085,.0004),(.0076,.0004),(.007,.0001),(.007,-.001),(.0074,-.002)],
-              "Brass",n=24,axis=path[-1]-path[-2])
+                k,v = (j-1)*n+i,(j-1)*n+(i+1)%n
+                faces.append((k,k+n,v+n,v))
+                uv.extend([(i/n,(j-1)/(len(path)-1)),(i/n,t),((i+1)/n,t),((i+1)/n,(j-1)/(len(path)-1))])
+    pot.batch("Brass").add(verts,faces,corner_uv=uv)
+    # 壶嘴内壁背光。金属切面单独计算法线，形成沿口的一道亮线。
+    inner = [p.lerp(path[i//n],.17) for i,p in enumerate(verts)]
+    pot.batch("Brass").add(inner,[f[::-1] for f in faces],.089,
+                           [(i%n/n,(i//n)/(len(path)-1)) for i in range(len(verts))])
+    edge = [(i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n)]
+    pot.batch("Brass").add(verts[-n:]+inner[-n:],edge,1,[(p.x*9,p.z*9) for p in verts[-n:]+inner[-n:]])
     Part("Spout",path[-1],parent=pot)
 
 
@@ -171,10 +177,9 @@ def kettle():
     """壶底对准放置点。提盖时露出壶口内壁和壶底。"""
     pot = Part("Kettle",ANCHOR["KettleRest"],1.14)
     shell = [(0,.002),(.087,.002),(.096,0),(.102,.001),(.106,.004),
-              (.109,.009),(.11,.014),(.11,.025),(.088,.16),(.085,.17),(.081,.179),
-              (.075,.185),(.073,.188),(.073,.191),(.072,.193),(.068,.193),
-              (.067,.191),(.067,.187),(.069,.183),(.075,.178),(.081,.169),
-              (.084,.159),(.106,.024),(.105,.015),(.099,.008),(0,.008)]
+              (.109,.009),(.11,.014),(.11,.025),(.078,.176),(.076,.185),
+              (.074,.189),(.073,.192),(.072,.193),(.068,.193),(.067,.192),
+              (.067,.189),(.07,.182),(.073,.176),(.106,.024),(.105,.015),(.099,.008),(0,.008)]
     # 炉火使底部发暗，热斑沿壶底向上逐渐淡去。
     colors = []
     for _,h in shell:
@@ -190,20 +195,25 @@ def kettle():
               (.072,0),(.074,.001),(.074,.004),(.073,.006),(.069,.008),(.053,.013),
               (.032,.017),(.022,.018),(.02,.019),(.02,.021),(.018,.022),(0,.022)],
               "Brass",n=64)
-    lid.lathe((0,0,0),[(.014,.022),(.015,.024),(.016,.03),(.022,.037),
-              (.024,.042),(.024,.047),(.022,.05),(.016,.052),(0,.0525)],
+    lid.lathe((0,0,0),[(.013,.022),(.014,.024),(.015,.027),(.021,.031),
+              (.025,.039),(.026,.049),(.024,.052),(.019,.053),(0,.0535)],
               "Pine",WALNUT,n=36)
     lid.finish()
     kettle_handle(pot)
     gooseneck(pot)
     pot.finish()
     mat = Part("Trivet",(-2.86,TOP,-.105))
-    mat.lathe((0,0,0),[(0,.001),(.133,.002),(.139,.011),(.131,.021),(0,.021)],"Wool","d3b08b",n=48)
-    for i in range(3):
-        mat.tube([((.134+.006*cos(j*TAU/8+i*TAU/3))*cos(j*TAU/280),
-                   .011+.006*sin(j*TAU/8+i*TAU/3),
-                   (.134+.006*cos(j*TAU/8+i*TAU/3))*sin(j*TAU/280)) for j in range(281)],
-                 .006,"Wool","d6ba93",n=5)
+    # 从中心向外盘绕三股麻绳，外圈末端收在绳股下。
+    mat.lathe((0,0,0),[(0,.001),(.124,.001),(.127,.01),(.124,.014),(0,.014)],"Wool","ac8056",n=72)
+    for i,color in enumerate(("f1d4a9","dbb98d","e9c8a4")):
+        path = []
+        for j in range(1081):
+            t = j/1080
+            a = TAU*6*t
+            twist = TAU*(14*t+127*t*t+i/3)
+            radius = .01+.12*t+.005*cos(twist)
+            path.append((radius*cos(a),.011+.0048*sin(twist),radius*sin(a)))
+        mat.tube(path,.0058,"Wool",color,n=7)
     mat.finish()
 
 
@@ -270,7 +280,7 @@ def counter():
     for z in (-1.839,1.276):
         for x in (-3.292,-2.617):
             table.beam((x,.012,z),(x,.875,z*.97),.1,.104,tint=OAK,edge=.009)
-            table.shadow((x,.002,z),.209,.179)
+            table.shadow((x,.002,z),.134,.128)
         table.box((-2.961,.278,z),(.717,.082,.052),tint=WALNUT)
     for x in (-3.287,-2.602):
         table.box((x,.782,-.258),(.082,.151,3.212),tint=WALNUT)
@@ -282,34 +292,29 @@ def counter():
     for name,scale in (("CupRest",.113),("Beans",.131),("KettleRest",.206),("Grinder",.112)):
         x,_,z = ANCHOR[name]
         table.shadow((x,.931,z),scale,scale)
-    for side in (-1,1):
-        x,z = -2.888+side*.276,.77+side*.34
-        table.box((x,.822,.77),(.023,.223,.7),"Pewter")
-        table.box((-2.888,.822,z),(.557,.221,.024),"Pewter")
-        table.box((x,.934,.77),(.046,.013,.735),"Pewter")
-        table.box((-2.888,.934,z),(.578,.013,.048),"Pewter")
-    table.box((-2.888,.721,.77),(.562,.016,.682),"Pewter",.51)
-    table.rod((-2.891,.728,.77),(-2.891,.733,.77),.039,"Iron")
-    table.rod((-3.227,TOP,.77),(-3.227,1.191,.77),.025,"Brass",n=18)
-    table.tube([(-3.227,1.18,.77),(-3.227,1.277,.77),(-3.186,1.315,.77),
-                (-2.959,1.315,.77),(-2.906,1.287,.77),(-2.906,1.213,.77)],.018,"Brass",n=18)
-    table.rod((-2.906,1.201,.77),(-2.906,1.237,.77),.021,"Pewter")
-    table.rod((-3.218,1.024,.77),(-3.215,1.025,.918),.013,"Brass")
-    table.pad((-3.215,1.025,.918),(.029,.027,.033),"Pine",WALNUT)
-    for z in (-1.39,-.47,.55,1.031):
-        table.shadow((-2.988,.002,z),.932,1.247)
+    basin(table)
+    faucet(table, TOP)
     table.finish()
-    Part("Faucet",(-2.906,1.2,.77))
     desk_lamp(TOP)
     towel = Part("Towel")
-    for i in range(21):
-        t = i/21
-        strip = "344b6a" if i in (2,4,17) else CREAM
-        a,b = .139+.249*t,.139+.249*(i+1)/21
-        verts = []
-        for x,y in ((-2.947,.935),(-2.64,.939),(-2.501,.935),(-2.489,.916),(-2.475,.804),(-2.47,.653)):
-            for z in (a,b):
-                verts.append((x+.006*sin(z*147),y+.004*cos(z*156),z))
-        towel.batch("Wool").add(verts,[(k,k+1,k+3,k+2) for k in range(0,10,2)],strip,
-                                [(k/2,z) for k in range(6) for z in (t,t+1/21)])
+    path = [(-2.947,.937),(-2.81,.938),(-2.64,.94),(-2.515,.938)]
+    path += [(-2.515+.031*sin(i*TAU/40),.907+.031*cos(i*TAU/40)) for i in range(1,11)]
+    path += [(-2.484+.012*t*t,.907-.254*t) for t in (j/12 for j in range(1,13))]
+    verts,faces,uv,colors = [],[],[],[]
+    for j,(x,y) in enumerate(path):
+        drop = max(0,(.937-y)/.284)
+        for i in range(97):
+            t = i/96
+            phase = t*TAU*5.35+.41*drop
+            z = .139+.249*t
+            ripple = sin(phase)+.3*sin(phase*2+.5)
+            verts.append((x+.009*drop*ripple,y+.003*ripple+.002*cos(11*t),z))
+            uv.append((t*1.46,(x+2.947+.937-y)*5))
+            stripe = i in (9,10,17,18,19,76,77,78,85,86)
+            colors.append(linear("355071" if stripe else "c9b896" if i in (1,95) else CREAM))
+            k = len(verts)-1
+            if i and j:
+                faces.append((k-98,k-97,k,k-1))
+    towel.batch("Linen").add(verts,faces,colors,uv)
+    towel.tube(verts[-97:],.0017,"Linen","f0d6b6",n=7)
     towel.finish()

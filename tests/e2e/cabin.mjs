@@ -35,6 +35,27 @@ async function installClock(page) {
   })
 }
 
+/** 快进三分钟会一次提交两千帧。等显卡画完，再让浏览器检查按钮位置。 */
+async function finishFrames(page) {
+  await page.evaluate(async () => {
+    const gl = document.querySelector('#cabin').getContext('webgl2')
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!fence) throw new Error('无法检查画面是否绘制完成')
+    const start = performance.now()
+    gl.flush()
+    try {
+      let status
+      while ((status = gl.clientWaitSync(fence, 0, 0)) === gl.TIMEOUT_EXPIRED) {
+        if (performance.now() - start > 60000) throw new Error('快进后等待显卡绘制超过一分钟')
+        await new Promise(resolve => setTimeout(resolve, 16))
+      }
+      if (status === gl.WAIT_FAILED || gl.isContextLost()) throw new Error('快进后 WebGL 绘制失败')
+    } finally {
+      gl.deleteSync(fence)
+    }
+  })
+}
+
 /** 根据场景坐标计算键盘输入，从屏幕上的提示确认瞄准和操作。 */
 function createPlayer(page) {
   let [x, y, z] = plan.cameras.entry.position
@@ -210,6 +231,7 @@ async function brewAndSit(page, player, screenshot) {
       await tick(0.5)
       await screenshot('coast')
       await tick(180)
+      await finishFrames(page)
       assert.ok(await page.locator('#drink').isVisible(), '坐满三分钟后还能喝咖啡')
     }
 

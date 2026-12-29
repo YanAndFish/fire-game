@@ -37,10 +37,10 @@ def brass_maps(save, normals):
         cut = np.exp(-((along/rng.uniform(.008,.046))**2 + (across/.0013)**2))
         cuts = np.maximum(cuts, cut)
 
-    gold = np.array([.88,.526,.204]) * (1 + .018*grain + .135*cuts)[...,None]
+    gold = np.array([.91,.705,.267]) * (1 + .018*grain + .135*cuts)[...,None]
     aged = gold*(1-.8*oxide[...,None]) + np.array([.046,.021,.006])*oxide[...,None]
     save("brass", aged*(1-pits[...,None]) + np.array([.044,.104,.074])*pits[...,None])
-    rough = .194 + .082*edge + .395*oxide + .009*grain - .12*cuts
+    rough = .157 + .077*edge + .395*oxide + .009*grain - .12*cuts
     metal = .985 - .24*oxide - .51*pits
     save("brass-finish", np.dstack((np.ones_like(u), rough, metal)), raw=True)
     normals("brass-relief", .003*grain - .115*cuts - .108*pits, 1.8)

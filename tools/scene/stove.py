@@ -2,7 +2,7 @@
 
 import math
 from math import cos, sin
-from fittings import front_door_handle, pull
+from fittings import front_door_handle, hook, pull
 import hatchet
 from mesh import ANCHOR, TAU, Part, Vector, rng
 from room import wood_block, OAK, WALNUT
@@ -230,7 +230,8 @@ def back_wall():
     for y in (.246,1.765):
         door.box((0,y,2.851),(1.087,.123,.056),tint=WALNUT)
         for i in range(5):
-            door.rod(((i-2)*.232,y,2.816),((i-2)*.232,y,2.83),.015,"Iron",n=8)
+            door.lathe(((i-2)*.232,y,2.823),[(.018,0),(.019,.002),(.018,.004),
+                       (.016,.005),(.014,.008),(.009,.011),(0,.012)],"Iron",n=24,axis=(0,0,-1))
     door.beam((-.486,.286,2.856),(.486,1.715,2.856),.116,.052,tint=WALNUT)
     front_door_handle(door)
     for x in (-3.07,-1.15):
@@ -238,8 +239,9 @@ def back_wall():
             door.shadow((x,.002,z),.171,.171)
             door.box((x,.213,z),(.083,.426,.091),tint=WALNUT)
     door.box((-2.137,.446,2.557),(2.396,.077,.539),tint=OAK)
-    door.box((-2.066,1.621,2.837),(1.257,.174,.069),tint=WALNUT)
+    board = 2.894
+    door.box((-2.066,1.621,board+.034),(1.257,.174,.068),tint=WALNUT,edge=.009)
     for x in (-2.531,-2.233,-1.91,-1.62):
-        door.tube([(x,1.582,2.84),(x,1.568,2.762),(x,1.601,2.712)],.013,"Brass")
+        hook(door,x,board)
     blankets(door)
     door.finish()

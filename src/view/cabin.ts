@@ -1,5 +1,6 @@
 import {
   AgXToneMapping,
+  AdditiveBlending,
   Box3,
   Color,
   DoubleSide,
@@ -11,6 +12,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   MeshStandardMaterial,
+  MeshPhysicalMaterial,
   PCFShadowMap,
   PMREMGenerator,
   Texture,
@@ -28,7 +30,8 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { loadIndirect } from './indirect.ts'
+import { createWindowReflection } from './window.ts'
 import { createSnow, createWindowMist } from '../effects/weather.ts'
 import { fireFrame } from './fire-frame.ts'
 import plan from './cabin.json'
@@ -64,49 +67,46 @@ export interface CabinView {
 
 /** 装好室内固定灯和炉火光源，返回两盏随火势变化的点光。 */
 function addLighting(scene: Scene, renderer: WebGLRenderer) {
-  // 木墙反弹暖光。蓝光只从窗前进入，随距离衰减。
-  scene.add(new HemisphereLight('#ffe0bf', '#a8765a', 0.29))
-
-  // 给铁器和玻璃补一层柔和的室内反射。
-  const room = new RoomEnvironment()
-  const environment = new PMREMGenerator(renderer)
-  scene.environment = environment.fromScene(room, 0.04).texture
-  scene.environmentIntensity = 0.026
-  room.dispose()
-  environment.dispose()
+  // 微弱天光照亮屋内的背光面，三盏固定灯的反弹光由采样网格提供。
+  scene.add(new HemisphereLight('#dfedff', '#cea67e', 0.108))
 
   function point(name: keyof typeof plan.lights, strength: number, distance: number) {
     const source = plan.lights[name]
     const light = new PointLight(source.color, strength, distance)
     light.position.fromArray(source.position)
+    light.name = name
     scene.add(light)
     return light
   }
   point('moon', 10.4, 5.1)
-  const desk = point('desk', 1.32, 4.4)
+  function fixture(name: 'desk' | 'entry' | 'wall') {
+    const { intensity, reach } = plan.lights[name]
+    return point(name, intensity, reach)
+  }
+  const desk = fixture('desk')
   // 黄铜灯罩把主要光束收在手磨附近，桌角只接到散射光。
   const beam = new SpotLight(desk.color, 4.8, 1.95, 0.98, 0.8)
   beam.position.copy(desk.position)
   beam.target.position.fromArray(plan.anchors.Grinder)
   scene.add(beam, beam.target)
-  const wall = point('wall', 4.65, 5.3)
-  const entry = point('entry', 4.2, 5.2)
+  const wall = fixture('wall')
+  const entry = fixture('entry')
 
   const fire = point('fire', 0, 7)
   // 只让固定家具投影。炉火亮度可以逐帧变化，遮挡关系只需计算一次。
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
-  for (const light of [fire, entry, wall]) {
+  for (const light of [fire, entry, wall, desk, beam]) {
     light.castShadow = true
     const shadow = light.shadow
     shadow.autoUpdate = false
     shadow.needsUpdate = true
     shadow.camera.near = 0.05
     shadow.camera.updateProjectionMatrix()
-    shadow.normalBias = 0.008
-    shadow.bias = -0.0008
-    shadow.radius = 6
-    shadow.intensity = light === fire ? 0.64 : 0.48
+    shadow.normalBias = 0.003
+    shadow.bias = -0.00035
+    shadow.radius = 5.2
+    shadow.intensity = light === fire ? 0.72 : 0.94
   }
   return { fire, coals: point('coals', 0, 2.8) }
 }
@@ -263,15 +263,47 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
   waves.anisotropy = 2
   const snow = makeSnow(waves)
   const ice = makeIce(waves)
+  const coatings = new Map<MeshStandardMaterial, MeshPhysicalMaterial>()
   const fixed = new Set([
-    'Stove', 'Chair', 'HearthCarrier', 'SideStump', 'Block', 'SupplyBench', 'CoffeeCounter', 'WoodRack', 'Entrance',
+    'Stove', 'Chair', 'HearthCarrier', 'SideStump', 'Block', 'SupplyBench', 'CoffeeCounter', 'WoodRack', 'Entrance', 'Towel', 'Trivet', 'HandMill', 'PaperStack',
   ])
   model.traverse((node) => {
     if (!(node instanceof Mesh)) return
     const surface = node.material as MeshStandardMaterial
     const parent = node.parent!.name
     node.castShadow = fixed.has(parent) && !surface.transparent
-    node.receiveShadow = node.castShadow || parent === 'Cabin' || parent === 'Carpet'
+    const exterior = ['Ice', 'Fir', 'Sky', 'Sea'].includes(surface.name)
+    node.receiveShadow = !exterior && !surface.transparent
+    if (!exterior && surface.name !== 'WindowGlass') node.layers.enable(1)
+    // 同一种布或瓷器共用一份分层材质。瓷釉的高光与下层陶土分开计算。
+    const fabric = ['Wool', 'Rug', 'Linen', 'Selvedge', 'Twill'].includes(surface.name)
+    if (fabric || surface.name === 'Enamel' || surface.name === 'Stoneware') {
+      let coating = coatings.get(surface)
+      if (!coating) {
+        coating = new MeshPhysicalMaterial()
+        // 标准材质的 copy 会重建着色器宏。保留物理材质的宏才能启用釉面和织物反光。
+        const defines = coating.defines
+        MeshStandardMaterial.prototype.copy.call(coating, surface)
+        coating.defines = defines
+        if (fabric) {
+          coating.sheen = surface.name === 'Linen' ? .24 : .57
+          coating.sheenColor.set(surface.name === 'Rug' ? '#995846' : '#d6b898')
+          coating.sheenRoughness = .77
+          if (coating.map) coating.map.anisotropy = 8
+          if (surface.name === 'Rug') {
+            coating.normalMap!.repeat.set(16, 9)
+            coating.roughnessMap!.repeat.set(16, 9)
+          }
+        } else {
+          coating.clearcoat = surface.name === 'Enamel' ? .63 : .46
+          coating.clearcoatRoughness = surface.name === 'Enamel' ? .113 : .158
+          coating.clearcoatNormalMap = surface.normalMap
+          coating.clearcoatNormalScale.setScalar(.44)
+        }
+        coatings.set(surface, coating)
+      }
+      node.material = coating
+    }
     if (parent.startsWith('FireLog') && surface.name !== 'Ember') {
       // 焦木只保留漫反射，火光落到劈面上时也能看见木纹。
       node.material = new MeshLambertMaterial({ map: surface.map, vertexColors: true, color: '#c79e8b' })
@@ -288,19 +320,12 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
         surface.normalMap!.anisotropy = 4
         surface.roughnessMap!.anisotropy = 4
         break
-      case 'Wool':
-        surface.color.setScalar(1.42)
-        break
       case 'EndGrain':
         surface.map!.anisotropy = 4
         break
-      case 'Iron':
-        surface.color.set('#393841')
-        surface.metalness = 0.49
-        break
-      case 'Cloud':
-        surface.emissive.set('#ffb054')
-        surface.emissiveIntensity = 10
+      case 'Filament':
+        surface.emissive.set('#ffb04d')
+        surface.emissiveIntensity = 38
         break
       case 'Ice':
         node.material = ice
@@ -308,16 +333,25 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
       case 'Fir':
         node.material = snow
         break
+      case 'WindowGlass':
       case 'Glass':
-        surface.roughness = 0.58
-        surface.metalness = 0.04
+      case 'Bulb':
+      case 'JarGlass':
         surface.depthWrite = false
+        surface.forceSinglePass = true
+        node.renderOrder = surface.name === 'JarGlass' ? 4 : 3
+        // 透明度只削弱透过玻璃看到的底色。掠射角的镜面反射单独保留。
+        surface.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+            float rim = pow(1. - abs(dot(normal, normalize(vViewPosition))), 5.);
+            // 将点光源在玻璃上的亮斑限制到可辨认的范围，避免盖住炉内火苗。
+            vec3 spec = reflectedLight.indirectSpecular + min(reflectedLight.directSpecular, vec3(.19));
+            float alpha = clamp(diffuseColor.a + rim * .56 + length(spec) * .48, .025, .74);
+            gl_FragColor = vec4(totalDiffuse * .065 + spec / alpha, alpha);
+          `)
+        }
         break
       case 'Paper':
-        surface.depthWrite = false
-        break
-      case 'JarGlass':
-        surface.envMapIntensity = 0.86
         surface.depthWrite = false
         break
       case 'Contact':
@@ -337,15 +371,58 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
   return embers
 }
 
-/** 在固定灯点亮后拍下室内。铜件跟随观察方向反射窗框和暖灯。 */
+/** 在三盏灯的灯丝周围绘制一层柔光，灯罩和护栏通过深度测试遮住它。 */
+function addBulbGlow(model: Group) {
+  const plane = new PlaneGeometry(.167, .167)
+  const glow = new ShaderMaterial({
+    transparent: true, blending: AdditiveBlending, depthWrite: false,
+    vertexShader: `
+      varying vec2 offset;
+      void main() {
+        offset = uv * 2. - 1.;
+        vec4 center = modelViewMatrix * vec4(0., 0., 0., 1.);
+        center.xy += position.xy;
+        gl_Position = projectionMatrix * center;
+      }
+    `,
+    fragmentShader: `
+      varying vec2 offset;
+      void main() {
+        float r = dot(offset, offset);
+        float halo = .43 * exp(-11. * r) + .19 * exp(-4. * r);
+        gl_FragColor = vec4(1., .64, .21, halo * (1. - smoothstep(.6, 1., r)));
+      }
+    `,
+  })
+  for (const name of ['EntryLantern', 'WallLantern', 'DeskLamp']) {
+    const coil = model.getObjectByName(name + '_Filament') as Mesh
+    const light = new Mesh(plane, glow)
+    coil.geometry.computeBoundingBox()
+    coil.geometry.boundingBox!.getCenter(light.position)
+    light.renderOrder = 2
+    light.layers.enable(1)
+    coil.add(light)
+  }
+}
+
+/** 在固定灯点亮后拍下室内。玻璃和金属按各自的粗糙度反射窗框和暖灯。 */
 function reflectRoom(scene: Scene, model: Group, renderer: WebGLRenderer) {
   const probe = new PMREMGenerator(renderer)
   const reflection = probe.fromScene(scene, 0, 0.08, 230, { position: new Vector3(-0.45, 1.57, -0.28) })
   probe.dispose()
+  scene.environment = reflection.texture
+  scene.environmentIntensity = .29
+  const strengths = new Map([
+    ['Brass', 2.58], ['Pewter', 1.86], ['Steel', 2.67], ['Iron', 1.47],
+    ['Stoneware', 1.32], ['Enamel', 1.28], ['Glass', .64], ['Bulb', 2.18],
+    ['JarGlass', 1.86], ['WindowGlass', 1.02], ['Worktop', .61], ['Floorboards', .46],
+  ])
   model.traverse((node) => {
-    if (!(node instanceof Mesh) || node.material.name !== 'Brass') return
+    if (!(node instanceof Mesh)) return
+    const strength = strengths.get(node.material.name)
+    if (strength === undefined) return
     node.material.envMap = reflection.texture
-    node.material.envMapIntensity = 2.35
+    node.material.envMapIntensity = strength
     node.material.needsUpdate = true
   })
 }
@@ -364,6 +441,7 @@ function makeFlames(model: Group, texture: Texture) {
     })
     const plane = new Mesh(new PlaneGeometry(0.731, 0.654), material)
     plane.position.set(0, 0.306, depth)
+    plane.layers.enable(1)
     group.add(plane)
     return plane
   })
@@ -378,20 +456,26 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   scene.background = new Color('#08132e')
   const camera = new PerspectiveCamera(54, 1, 0.028, 240)
   const directory = `${import.meta.env.BASE_URL}cabin/`
-  const [gltf, texture] = await Promise.all([
+  const [gltf, texture, indirect] = await Promise.all([
     new GLTFLoader().loadAsync(`${directory}cabin.glb`),
     new TextureLoader().loadAsync(`${directory}flame.png`),
+    loadIndirect(`${directory}indirect.bin`),
   ])
   const model = gltf.scene
   for (const name of ['WetGrounds', 'CoffeeGrounds', 'CoffeeInCup']) model.getObjectByName(name)!.visible = false
-  scene.add(model)
+  scene.add(model, indirect)
   const sash = model.getObjectByName('WindowSash')!
   const curtain = model.getObjectByName('Curtain')!
   const { fire, coals } = addLighting(scene, renderer)
   const seaTime = new Uniform(0)
   const embers = setSurfaces(model, seaTime, renderer)
+  addBulbGlow(model)
   reflectRoom(scene, model, renderer)
   const flames = makeFlames(model, texture)
+  scene.children.forEach(node => {
+    if ('isLight' in node) node.layers.enable(1)
+  })
+  const reflectWindow = createWindowReflection(scene, model, renderer)
   const snow = createSnow(scene)
   const fog = createWindowMist(sash)
   let snowPixels = 900
@@ -474,6 +558,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
       fog(mist, warmth)
     },
     render() {
+      reflectWindow(camera, lowQuality)
       renderer.render(scene, camera)
     },
   }

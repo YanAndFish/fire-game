@@ -2,8 +2,10 @@
 
 import math
 from fittings import pull, wall_lantern
-from mesh import Part, ANCHOR, PLAN, rng, TAU, Vector
+from mesh import Part, PLAN, rng, TAU
 from timber import trunk
+from thermometer import thermometer
+from random import Random
 from upholstery import armrest, cushion
 
 WALNUT = "9b674d"
@@ -73,6 +75,12 @@ def room():
         for i in range(7):
             shell.shadow((side*3.426,.001,i-3),.406,1.166)
             shell.shadow((i-3,.001,side*3.021),1.162,.431)
+    # 固定窗在同一平面内。左窗中间一格由可动窗扇填充。
+    panes = shell.batch("WindowGlass")
+    for left,right,low,high in ((-2.8,-1.49,.21,.67),(-2.8,-1.49,2.04,4.18),
+                                (-1.49,0,.21,4.18),(0,1.49,.21,4.18),(1.49,2.8,.21,4.18)):
+        panes.add([(left,low,-3),(right,low,-3),(right,min(high,4.166-.68*abs(right)),-3),
+                   (left,min(high,4.166-.68*abs(left)),-3)],[(0,1,2,3)])
     shell.finish()
 
     sash = Part("WindowSash",(hinge_x,.721,hinge_z))
@@ -80,7 +88,7 @@ def room():
         sash.box((x,.63,0),(.044 if x==.604 else .077,1.26,.092),tint=OAK,edge=.009)
     for y in (.037,.627,1.223):
         sash.box((.604,y,0),(1.109,.038 if y==.627 else .074,.083),tint=OAK)
-    sash.box((.601,.632,0),(1.13,1.17,.004),"Glass",edge=0)
+    sash.batch("WindowGlass").add([(.06,.06,0),(1.14,.06,0),(1.14,1.2,0),(.06,1.2,0)],[(0,1,2,3)])
     sash.box((1.166,.693,.05),(.05,.234,.008),"Brass",.68,edge=.003)
     for y in (.593,.793):
         sash.rod((1.166,y,.054),(1.166,y,.057),.0045,"Brass",n=16)
@@ -88,17 +96,17 @@ def room():
     sash.finish()
     curtain = Part("Curtain",(-2.877,2.135,-2.745))
     verts, uv, faces = [], [], []
-    for j in range(16):
-        for i in range(39):
-            a, b = i/38, j/15
-            t = a*TAU*5
+    for j in range(33):
+        for i in range(83):
+            a, b = i/82, j/32
+            t = a*TAU*5+.23*math.sin(a*18+b*4)
             width = .365-.215*math.exp(-((b-.63)*5)**2)
             verts.append((width*a-.13,-1.75*b+.024*b*math.cos(t),.047*math.cos(t+b*.8)))
             uv.append((a*1.7,b*3))
             k = len(verts)-1
             if i and j:
-                faces.append((k-40,k-1,k,k-39))
-    curtain.batch("Wool").add(verts,faces,"bf9074",uv)
+                faces.append((k-84,k-1,k,k-83))
+    curtain.batch("Linen").add(verts,faces,"bf9074",uv)
     curtain.finish()
 
 
@@ -106,12 +114,26 @@ def seat():
     """将羊毛坐垫包在橡木椅架上。椅背朝向入口。"""
     carpet = Part("Carpet")
     carpet.box((-.215,.012,.019),(1.89,.024,3.58),"Rug",edge=.005)
+    fringe = Random(582)
     for side in (-1,1):
-        for i in range(85):
-            x = -1.135+.022*i
-            carpet.tube([(x,.013,side*1.764+.019),(x,.009,side*1.806+.019),
-                         (x+rng.uniform(-.011,.011),.006,side*rng.uniform(1.836,1.865)+.019)],
-                        .0055,"Wool","d6b090",n=4)
+        edge = .019+side*1.786
+        carpet.tube([(-1.155,.017,edge),(.725,.017,edge)],.008,"Wool","923c29",n=12)
+        carpet.tube([(-.215+.94*side,.017,-1.768),(-.215+.94*side,.017,1.801)],
+                    .008,"Wool","682d20",n=12)
+        for i in range(117):
+            x = -1.143+.016*i
+            spread = fringe.uniform(-.013,.013)+.008*math.sin(i*.21)
+            length = fringe.uniform(.044,.076)
+            color = fringe.choice(("d5be96","efdab5","cab086","d9c499"))
+            carpet.pad((x,.009,edge+.012*side),(.0078,.006,.009),"Wool",color,n=8,steps=4)
+            for strand in (-1,0,1):
+                end = length+fringe.uniform(-.008,.008)
+                path = [(x+.003*strand,.013,edge),
+                        (x+.002*strand,.011,edge+.012*side),
+                        (x+spread*.42+.004*strand,.004,edge+.026*side),
+                        (x+spread+.004*strand,.0026,edge+end*.79*side),
+                        (x+spread+.005*strand+fringe.uniform(-.004,.004),.002,edge+end*side)]
+                carpet.tube(path,[.003,.0029,.0025,.0018,.00053],"Wool",color,n=5)
     carpet.finish()
     chair = Part("Chair",(-.38,0,.13),-.134)
     chair.shadow((0,.027,0),.914,.806)
@@ -154,16 +176,4 @@ def lanterns():
     """两盏带护栏的壁灯照亮入口与劈柴区。"""
     wall_lantern("wall",-math.pi/2,3.415-PLAN["lights"]["wall"]["position"][0],WALNUT)
     wall_lantern("entry",math.pi,2.9575-PLAN["lights"]["entry"]["position"][2],WALNUT)
-    dial = Part("WallDial",ANCHOR["Thermometer"],-math.pi/2)
-    dial.box((0,0,-.09),(.175,.52,.07),tint=WALNUT,edge=.019)
-    dial.box((0,0,-.044),(.117,.461,.016),"Enamel","e8ca92")
-    for i in range(31):
-        dial.box((-.025,(i-15)*.013,-.031),(.046 if i%5==0 else .023,.003,.004),"Iron",edge=0)
-    dial.rod((.014,-.195,-.023),(.014,.194,-.023),.009,"Pewter")
-    dial.pad((.014,-.194,-.014),(.021,.023,.021),"Enamel","ab3121")
-    for y in (-.233,.233):
-        dial.rod((0,y,-.067),(0,y,-.044),.013,"Brass")
-    dial.finish()
-    mercury = Part("Mercury",(.014,-.194,-.011),parent=dial)
-    mercury.rod((0,0,0),(0,.38,0),.006,"Enamel","d53b1f")
-    mercury.finish()
+    thermometer(WALNUT)

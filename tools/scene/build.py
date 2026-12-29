@@ -119,14 +119,14 @@ def build():
         box = empty("Collider_"+collider["name"],center)
         box["min"],box["max"] = collider["min"],collider["max"]
     bpy.context.view_layer.update()
-    occlusion.bake()
+    occlusion.bake(public / "indirect.bin")
     print("开始导出", public, flush=True)
     bpy.ops.export_scene.gltf(filepath=str(public/"cabin.glb"),export_format="GLB",
                               export_vertex_color="ACTIVE",export_extras=True,
                               export_gpu_instances=True,export_animations=False)
     stove.flames()
     for obj in bpy.data.objects:
-        if obj.type == "MESH" and obj.active_material.name in ("Cloud","Contact","Glass","Flames"):
+        if obj.type == "MESH" and obj.active_material.name in ("Filament","Bulb","JarGlass","Contact","Glass","WindowGlass","Flames"):
             obj.visible_shadow = False
     cycles_tint()
     reference_lighting(scene)

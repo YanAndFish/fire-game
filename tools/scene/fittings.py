@@ -60,7 +60,25 @@ def bulb(lamp, base):
         lamp.lathe(base,[(.023,h),(.024,h+.001),(.024,h+.003),(.023,h+.004)],"Brass",.73,28)
     lamp.lathe(base,[(0,-.136),(.015,-.134),(.027,-.128),(.036,-.118),
                (.041,-.106),(.042,-.094),(.04,-.081),(.033,-.069),
-               (.025,-.059),(.019,-.045),(.018,-.034)],"Cloud",n=36)
+               (.025,-.059),(.019,-.045),(.018,-.032)],"Bulb",n=64)
+    base = Vector(base)
+    lamp.lathe(base,[(0,-.082),(.004,-.081),(.005,-.076),(.004,-.072),
+               (.005,-.047),(.011,-.04),(.013,-.035)],"Bulb",n=24)
+    # 钼丝从玻璃芯柱伸向灯丝折返处。线圈缠绕在一条连续的 W 形路径上。
+    points = []
+    for i in range(5):
+        tip = base+Vector(((i-2)*.0105,-.088-.026*(i%2),.003*cos(i*TAU/4)))
+        points.append(tip)
+        lamp.rod(base+Vector(((i-2)*.001,-.073,0)),tip,.00055,"Pewter",.46,n=8)
+    spring = []
+    for a,b in zip(points,points[1:]):
+        axis = (b-a).normalized()
+        u = Vector((0,0,1))
+        v = u.cross(axis).normalized()
+        for j in range(97):
+            angle = TAU*j/8
+            spring.append(a.lerp(b,j/96)+.00076*(u*cos(angle)+v*sin(angle)))
+    lamp.tube(spring,.00061,"Filament",n=6)
 
 
 def wall_lantern(name, yaw, depth, walnut):
@@ -134,6 +152,24 @@ def desk_lamp(top):
     lamp.lathe(shade,[(.038,.068),(.042,.043),(.049,.027),(.067,.012),
                (.101,-.008),(.12,-.03),(.135,-.054),(.145,-.081),
                (.151,-.108),(.153,-.116)],"Enamel","795339",n=64)
-    bulb(lamp,shade+Vector((0,.046,0)))
-    lamp.lathe(shade,[(.027,.045),(.03,.046),(.03,.069)],"Iron",n=32)
+    bulb(lamp,shade+Vector((0,.024,0)))
+    lamp.lathe(shade,[(.027,.023),(.03,.026),(.03,.069)],"Iron",n=32)
     lamp.finish()
+
+
+
+def hook(door, x, face):
+    """在背板上安装带螺钉的铜钩。钩尖向上回弯，末端为封闭的圆头。"""
+    base = Vector((x,1.616,face))
+    door.lathe(base,[(.033,0),(.035,.002),(.035,.005),(.033,.007),(.025,.009),
+               (.017,.011),(.014,.016),(.013,.023),(.011,.025)],"Brass",.84,36,(0,0,-1))
+    for sign in (-1,1):
+        screw = base+Vector((sign*.025,0,-.008))
+        door.pad(screw,(.004,.004,.0026),"Pewter",.83,n=16)
+        door.box(screw+Vector((0,0,-.0024)),(.005,.001,.00045),"Iron",.19,edge=0,rot=(0,0,sign*.64))
+    curve = bend((x,1.616,face-.018),(x,1.614,face-.054),(x,1.595,face-.074),(x,1.595,face-.1))
+    curve += bend(curve[-1],(x,1.595,face-.125),(x,1.616,face-.134),(x,1.65,face-.14))[1:]
+    door.tube(curve,[.008+.003*(i/12-1)**4 for i in range(25)],"Brass",n=20)
+    door.lathe(curve[-1],[(.01,-.011),(.012,-.008),(.012,-.006),(.011,-.005),
+               (.014,.002),(.014,.008),(.012,.013),(.008,.017),(0,.019)],
+               "Brass",n=24,axis=curve[-1]-curve[-2])
