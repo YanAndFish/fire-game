@@ -52,7 +52,19 @@ CABIN_CACHE=/path/to/work-volume/cabin-cache ./tools/scene/build.sh
 
 脚本读取 `art/` 中的松木、羊毛毯和极夜天幕贴图。几何、材质和环境遮蔽由 `tools/scene/` 生成。大工程和临时文件都写入制作目录，打开其中的 `cabin.blend` 即可修改模型。
 
-默认写入 `public/cabin/cabin.glb` 和 `public/cabin/flame.png`。Cycles 使用 CPU 渲染四个镜头，输出到 `art/cycles/`。用 `--output /path/to/output` 指定另一处输出目录。用 `--views seat --width 960 --samples 4` 只渲染座位小图。只导出模型时传入空的 `--views`。
+默认在 `public/cabin/` 下生成模型 `cabin.glb`、火焰贴图 `flame.png` 和反弹光数据 `indirect.bin`。调整固定灯的位置、亮度或家具布局后请一起重新生成这三个文件。
+
+Cycles 使用 CPU 渲染四个镜头，输出到 `art/cycles/`。用 `--output /path/to/output` 指定另一处输出目录。用 `--views seat --width 960 --samples 4` 只渲染座位小图。只导出模型时传入空的 `--views`。
+
+## 检查光照和材质
+
+站在门旁朝水槽看，入口壁灯能照到前腿外侧和靠门的短横撑。桌面下方更深的位置会被木板遮住。[同机位实拍](docs/verification/low.jpg)和[关闭入口灯直射的实拍](docs/verification/low-dark.jpg)都保留了固定灯的一次反弹光。
+
+- 壁灯和台灯的光强与有效范围由 `lights` 中的 `intensity` 和 `reach` 控制。点光源按距离平方衰减，接近有效范围时逐渐减到零。详见 [Three.js 点光源](https://threejs.org/docs/pages/PointLight.html)。
+- 固定家具的阴影在加载时计算。反弹光按 `indirect` 中的空间尺寸和采样数量烘焙。游戏按位置和表面朝向取样。移动水壶会改变它的受光，桌上没有随壶移动的实时投影。
+- 钢盆、铸铁和黄铜用不同的法线与粗糙度贴图控制高光。氧化区和裸露金属的反光有区别。详见 [Filament 材质参数](https://google.github.io/filament/main/materials.html)。
+- 杯子的釉层使用独立的清漆高光，织物边缘使用纤维反光。参数说明见 [Three.js 物理材质](https://threejs.org/docs/pages/MeshPhysicalMaterial.html)。
+- 金属和器皿反射加载时拍下的室内环境。固定窗用镜像相机跟随玩家移动。小窗转开后单独按玻璃朝向计算环境反光。
 
 ## 读取坐标和节点
 

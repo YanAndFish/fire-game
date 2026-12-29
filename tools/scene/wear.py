@@ -38,5 +38,5 @@ def worn_wood(save, wood, grain, counter):
     # 粗糙度贴图分辨率较低，合并相邻像素以保留细痕。
     patch = sum(np.roll(wear,d,axis=0) for d in (-1,0,1))/3
     scuffs = patch[y*height//grain.shape[0],x*width//grain.shape[1]]
-    rough = (.55 if counter else .59) + (.57-grain)*.31 - .63*scuffs
+    rough = (.34 if counter else .43) + (.57-grain)*.31 - .63*scuffs
     save(name, np.repeat(rough[...,None],3,axis=2), raw=True)

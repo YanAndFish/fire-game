@@ -42,11 +42,15 @@
     {"name":"Supplies","min":[0.77,0,2.2],"max":[1.84,0.85,2.9]},
     {"name":"Bench","min":[-3.46,0,2.25],"max":[-0.87,0.5,2.9]}
   ],
+  "indirect": {
+    "size": [6.84, 4.5, 6],
+    "cells": [20, 13, 18]
+  },
   "lights": {
     "moon": {"position":[-0.17, 2.18, -3.51], "color":"#80acff", "power":180},
-    "desk": {"position":[-2.96, 1.536, -1.24], "color":"#ffb05f", "power":18},
-    "wall": {"position":[2.96, 1.85, 0.745], "color":"#ffa55a", "power":22},
-    "entry": {"position":[-1.27, 1.96, 2.51], "color":"#ffb16a", "power":16},
+    "desk": {"position":[-2.96, 1.536, -1.24], "color":"#ffb05f", "power":18, "intensity":1.26, "reach":4.6},
+    "wall": {"position":[2.96, 1.85, 0.745], "color":"#ffa55a", "power":22, "intensity":5.25, "reach":7},
+    "entry": {"position":[-1.27, 1.96, 2.51], "color":"#ffb16a", "power":16, "intensity":6.7, "reach":8},
     "fire": {"position":[1.997, 0.738, -1.012], "color":"#ff902e", "power":71},
     "coals": {"position":[2.159, 0.686, -1.295], "color":"#ff6516", "power":11}
   }

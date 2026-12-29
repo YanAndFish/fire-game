@@ -17,14 +17,14 @@ def drift(batch, path, width, load, rng, sides):
         forward = (path[min(k+1, len(path)-1)]-path[max(0, k-1)]).normalized()
         across = forward.cross(UP).normalized()
         upper = across.cross(forward)
-        swell = width * (.12+.88*sin(theta)**.62) * (1.22-.39*t)
-        swell *= 1+.095*sin(phase+t*11)
-        center = p + UP*(width*.27) + across*(width*.13*sin(phase+5*t))
+        swell = width * (.018+.982*sin(theta)**.78) * (1.12-.25*t)
+        swell *= 1+.15*sin(phase+t*14)+.09*cos(phase*4+t*22)
+        center = p + UP*(width*.32) + across*(width*.23*sin(phase+5*t))
         for i in range(sides):
             a = TAU*i/sides
             x = cos(a)*(1+.075*sin(phase+3*a+13*t))
             y = sin(a)
-            depth = (.88 if y > 0 else .66 + .11*sin(phase+17*t)) * load
+            depth = (.63+.09*cos(phase+13*t+a) if y > 0 else .46+.15*sin(phase+17*t)) * load
             verts.append(center + swell*(x*across + upper*(y*depth)))
             # 下层枝条背光，树心周围还受到相邻枝条的遮挡。
             shade = (.29 + max(0,y)**.82*.54 + t*.14)*(.39+.61*sin(t*pi*.77))
@@ -79,10 +79,10 @@ def bough(tree, origin, angle, length, rng, detail):
 
     if detail == 2:
         tree.tube([stem(t) for t in (0,.3,.6,.85,1)], [.005,.004,.003,.002,.001], "Fir","534d44",n=4)
-    steps = (4,7,11)[detail]
+    steps = (4,8,16)[detail]
     snow_end = rng.uniform(.77,1.01)
     path = [stem(snow_end*(1-cos(pi*i/steps))*.5) for i in range(steps+1)]
-    drift(fir,path,width*(1.29 if detail else 1.42),load,rng,(5,7,10)[detail])
+    drift(fir,path,width*(1.05 if detail else 1.27),load,rng,(6,8,12)[detail])
     count = (2,5,9)[detail]
     for j in range(count):
         t = .18 + .74*(j+rng.random())/count
@@ -97,15 +97,21 @@ def bough(tree, origin, angle, length, rng, detail):
                 base = p.lerp(end,rng.uniform(.33,.67))
                 tail = end+width*(across*flip*rng.uniform(.36,1.06)-UP*rng.uniform(.36,1.08))
                 needles(fir,base,tail,width*.38,rng,6)
-        if detail and rng.random() < (.44 if detail == 1 else .78):
+        if detail and rng.random() < (.52 if detail == 1 else .86):
             start = stem(t*.83)
-            steps = 6 if detail == 2 else 4
+            steps = 8 if detail == 2 else 4
             length_ratio = rng.uniform(.71,.95)
             ridge = []
             for i in range(steps+1):
                 u = (1-cos(pi*i/steps))*.5*length_ratio
                 ridge.append(start.lerp(end,u) + UP*(reach*bend*.83*u*(1-u)))
-            drift(fir,ridge,min(width*.89,reach*.49)*rng.uniform(.79,1.18),load,rng,8 if detail == 2 else 5)
+            drift(fir,ridge,min(width*.79,reach*.43)*rng.uniform(.64,1.18),load,rng,9 if detail == 2 else 6)
+            # 有些枝梢只留一小团残雪。小雪团朝侧枝伸展，下面露出针叶。
+            if detail == 2 and rng.random() < .54:
+                mid = ridge[4]+UP*(width*.18)
+                offset = (across*(-1)**j*.78+forward*.57-UP*.42)*width
+                drift(fir,[mid + offset*t for t in (0,.12,.36,.61,.83,.96,1)],
+                      width*.46,load,rng,8)
     needles(fir,stem(.78),stem(1.11),width*.57,rng,5*detail)
 
 

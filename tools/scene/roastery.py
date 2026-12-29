@@ -16,7 +16,9 @@ def coffee_maps(save, normals):
     halo = sum(np.roll(spots,k,axis) for axis in (0,1) for k in (-1,1))
     clay = (.94+.018*grain-.32*halo)[...,None] - spots[...,None]*[.74,.93,1.01]
     save("glaze",clay)
-    normals("glaze-grain",grain[::2,::2],.032)
+    normals("glaze-grain",.031*grain-.082*spots-.044*halo,1)
+    roughness = .234+.017*grain+.094*spots+.047*halo
+    save("Stoneware-finish",np.dstack((np.ones_like(grain),roughness,np.zeros_like(grain))),raw=True)
     pores = rng.standard_normal((128,128))
     wrinkles = sum(np.roll(pores,k,axis=1) for k in range(5))*.066
     save("roasted",(.78+.11*pores+wrinkles)[...,None]*[1,.96,.91])

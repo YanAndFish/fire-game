@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { BufferGeometry, Mesh, Quaternion, Raycaster, Vector3 } from 'three'
+import { BufferGeometry, Group, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector3, type WebGLRenderer } from 'three'
+import { createWindowReflection } from '../src/view/window.ts'
 import plan from '../src/view/cabin.json' with { type: 'json' }
 import { fireFrame } from '../src/view/fire-frame.ts'
 
@@ -215,7 +216,7 @@ test('树墩边几放杯处平稳，外围木面有实际起伏', () => {
   const heights = top.filter(([x, , z]) => Math.hypot(x, z) > 0.10).map(([, y]) => y)
   assert.ok(Math.max(...heights) - Math.min(...heights) > 0.005)
   // 杯足之外多留一厘米放置余量。
-  const foot = positions('Cup_Stoneware').filter(([, y]) => y < 0.001)
+  const foot = positions('Cup_Clay').filter(([, y]) => y < 0.001)
   const radius = Math.max(...foot.map(([x, , z]) => Math.hypot(x, z)))
   const support = top.filter(([x, , z]) => Math.hypot(x, z) < radius + 0.01)
   assert.ok(support.length > 1)
@@ -240,4 +241,96 @@ test('火柴盒的纸板和印刷面都有纤维纹理和哑光表面', () => {
     assert.ok(surface.baseColorTexture && normalTexture)
     assert.ok(primitive.attributes.TEXCOORD_0 !== undefined)
   }
+})
+
+/** 从入口灯沿直线检查手冲台。桌腿的外表面和台面下方各取一个点。 */
+function counterShadow(target: Vector3) {
+  const source = new Vector3().fromArray(plan.lights.entry.position)
+  const ray = new Raycaster(source, target.clone().sub(source).normalize(), 0.05, target.distanceTo(source))
+  const furniture = ['CoffeeCounter', 'Entrance'].flatMap(group =>
+    node(group).children.map((i: number) => model.nodes[i])
+      .filter(({ name }: { name: string }) => !name.endsWith('_Contact'))
+      .map(({ name, mesh }: { name: string, mesh: number }) => {
+        const geometry = new BufferGeometry().setFromPoints(
+          positions(name).map(point => new Vector3().fromArray(point)))
+        const indices = model.accessors[model.meshes[mesh].primitives[0].indices]
+        const view = model.bufferViews[indices.bufferView]
+        const start = (view.byteOffset ?? 0) + (indices.byteOffset ?? 0)
+        const width = indices.componentType === 5123 ? 2 : 4
+        geometry.setIndex(Array.from({ length: indices.count }, (_, i) =>
+          binary.readUIntLE(start + i * width, width)))
+        const object = new Mesh(geometry)
+        object.name = name
+        return object
+      }))
+  return ray.intersectObjects(furniture, false)[0]?.object.name
+}
+
+test('从入口灯可以直射靠门桌腿和短横撑的外侧', () => {
+  assert.equal(counterShadow(new Vector3(-2.56, 0.31, 1.26)), undefined)
+  assert.equal(counterShadow(new Vector3(-2.87, 0.28, 1.31)), undefined)
+})
+
+test('手冲台挡住入口灯射向台面深处下方的光线', () => {
+  assert.match(counterShadow(new Vector3(-3.28, 0.38, -0.48)) ?? '', /^CoffeeCounter_/)
+})
+
+test('铸铁、钢盆、陶釉和地毯各有独立的凹凸与粗糙度贴图', () => {
+  const normals = new Set<number>()
+  const finishes = new Set<number>()
+  for (const name of ['Iron', 'Steel', 'Stoneware', 'Rug']) {
+    const material = model.materials.find((entry: { name: string }) => entry.name === name)
+    normals.add(model.textures[material.normalTexture.index].source)
+    finishes.add(model.textures[material.pbrMetallicRoughness.metallicRoughnessTexture.index].source)
+  }
+  assert.equal(normals.size, 4)
+  assert.equal(finishes.size, 4)
+})
+
+test('龙头水流从起泡器中心下方流出', () => {
+  const [x, y, z] = node('Faucet').translation
+  const rim = positions('CoffeeCounter_Brass').filter(([u, h, v]) =>
+    Math.abs(h - y - .001) < .0001 && Math.hypot(u - x, v - z) < .02)
+  assert.ok(rim.length >= 32)
+  for (const [u, , v] of rim) assert.ok(Math.abs(Math.hypot(u - x, v - z) - .014) < .0011)
+})
+
+test('反弹光覆盖整间木屋，探针分层处复制边缘数据', () => {
+  const data = readFileSync(new URL('../public/cabin/indirect.bin', import.meta.url))
+  const [x, y, z] = plan.indirect.cells
+  const slice = x * y * 8
+  assert.equal(data.length, slice * (z + 2) * 7)
+  const layer = (i: number) => data.subarray(i * slice, (i + 1) * slice)
+  for (let i = 0; i < 7; i++) {
+    const first = i * (z + 2)
+    assert.deepEqual(layer(first), layer(first + 1))
+    assert.deepEqual(layer(first + z), layer(first + z + 1))
+  }
+  assert.ok(!layer(1).equals(layer(z)))
+})
+
+test('玩家走动时镜像相机与玩家到主窗的距离相同', () => {
+  const model = new Group()
+  const fixed = new Mesh(new BufferGeometry().setFromPoints(
+    positions('Cabin_WindowGlass').map(point => new Vector3().fromArray(point))))
+  fixed.name = 'Cabin_WindowGlass'
+  const pane = new Mesh()
+  pane.name = 'WindowSash_WindowGlass'
+  model.add(fixed, pane)
+  const camera = new PerspectiveCamera(54, 1.6, .028, 240)
+  const positionsSeen: number[][] = []
+  const renderer = {
+    getRenderTarget: () => null,
+    setRenderTarget: () => {},
+    render(_scene: Scene, mirror: PerspectiveCamera) {
+      mirror.updateMatrixWorld()
+      positionsSeen.push(new Vector3().setFromMatrixPosition(mirror.matrixWorld).toArray())
+    },
+  } as unknown as WebGLRenderer
+  const reflect = createWindowReflection(new Scene(), model, renderer)
+  camera.position.set(1, 1.5, 2)
+  reflect(camera, false)
+  camera.position.set(-.5, 1, -2)
+  reflect(camera, false)
+  assert.deepEqual(positionsSeen, [[1, 1.5, -8], [-.5, 1, -4]])
 })

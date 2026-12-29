@@ -8,7 +8,7 @@ from mathutils import Euler
 from mesh import Vector, TAU, linear
 
 
-def wool_maps(save, normals):
+def wool_maps(save):
     """用交替的斜纹织出人字呢，在蓝色毯边加三道浅色纱线。"""
     rng = np.random.default_rng(714)
     y, x = np.mgrid[:512, :512]
@@ -18,7 +18,6 @@ def wool_maps(save, normals):
     diagonal = abs(x % 32 - 16) + y + yarn*3.4
     stitch = .094*np.cos(diagonal*pi/4) + .057*np.cos(x*pi/2)*np.cos(y*pi/2)
     relief = yarn + stitch + warp + weft
-    normals("herringbone", relief[::2, ::2], 1.78)
     wool = (.77 + relief)[..., None]
     save("oatmeal", wool * [1, .968, .927])
     border = np.minimum(x, 511-x)
