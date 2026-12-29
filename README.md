@@ -36,6 +36,8 @@ pnpm dev
 
 运行 `pnpm test` 检查行走、模拟和模型。运行 `pnpm build` 生成 `dist/`，再运行 `pnpm preview` 预览生产构建。
 
+构建会在模型旁生成 `cabin.glb.gz`。本地生产预览会为支持 gzip 的浏览器发送压缩副本。如果使用其他静态服务器，请为 `cabin.glb` 启用 gzip 并设置对应的响应头。
+
 安装 Chrome 后运行 `pnpm test:e2e`。测试会构建并启动本机预览，用键盘在同一局冲两杯咖啡。测试也会检查坐姿操作、画质切换、静音和暂停。使用 Chromium 或其他位置的 Chrome 时，将 `CHROME_BIN` 设为浏览器可执行文件的绝对路径。要保存实拍，将 `CABIN_SCREENSHOTS` 设为输出目录。
 
 实拍、四个 Blender 机位的对照和测试结果见[画面与操作检查](design-qa.md)。
