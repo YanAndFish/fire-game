@@ -178,7 +178,7 @@ def counter():
     for x in (-3.287,-2.602):
         table.box((x,.782,-.258),(.082,.151,3.212),tint=WALNUT)
     table.box((-2.956,.28,-.285),(.064,.092,3.137),tint=WALNUT)
-    table.box((-2.956,.879,-.77),(.91,.102,2.38),tint="edc69e",edge=.009)
+    table.box((-2.956,.879,-.77),(.91,.102,2.38),"Worktop",tint="edc69e",edge=.009)
     table.box((-2.956,.879,1.26),(.91,.102,.28),tint="edc69e",edge=.009,grain=2)
     for x,w in ((-3.291,.24),(-2.556,.11)):
         table.box((x,.879,.77),(w,.102,.7),tint="edc69e",grain=2)

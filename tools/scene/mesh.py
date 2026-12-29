@@ -131,6 +131,8 @@ class Part:
                     normals.append(q @ Vector([sign if n == a else 0 for n in range(3)]))
                     if mat == "Brass":
                         uv.append((pt[u]/.21+.5, pt[v]/size[v]+.5))
+                    elif mat == "Worktop":
+                        uv.append((pt[u]/size[u]+.5, pt[v]/size[v]+.5 if a == 1 else .17+pt[v]))
                     elif mat == "Rug":
                         uv.append((pt[2]/size[2]+0.5, pt[0]/size[0]+0.5))
                     else:

@@ -19,7 +19,10 @@ def room():
             end = min(3.11, z+rng.uniform(1.47,3.59))
             if end > 2.78:
                 end = 3.11
-            shell.box((x,-.055,(end+z)*.5),(.218,.11,end-z-.002),"Floorboards",tint=rng.choice(
+            # 从门口绕过地毯到炉前及手冲台的木板磨得更光滑。
+            path = (-2.47 < x < -1.35 or .74 < x < 1.8 or (abs(x) < .74 and end > 1.78))
+            finish = "Footpath" if path else "Floorboards"
+            shell.box((x,-.055,(end+z)*.5),(.218,.11,end-z-.002),finish,tint=rng.choice(
                 ("bc937e","bb8f78","b69181","ccaa94","aa806c")),edge=.005,grain=2)
             z = end
     shell.box((0,-.17,0),(7.15,.11,6.2),"Iron",edge=0)

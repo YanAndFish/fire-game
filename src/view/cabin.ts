@@ -278,6 +278,8 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
       return
     }
     switch (surface.name) {
+      case 'Worktop':
+      case 'Footpath':
       case 'Floorboards':
       case 'Cladding':
       case 'Pine':

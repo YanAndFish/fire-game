@@ -4,6 +4,7 @@ import bpy
 import numpy as np
 from mesh import ROOT, linear
 from brass import brass_maps
+from wear import worn_wood
 from timber import timber_maps
 
 
@@ -41,7 +42,8 @@ def maps(cache):
     image = bpy.data.images.load(str(ROOT/"art/pine.jpg"))
     # 颜色保留细纤维。法线图只取较宽的沟槽，远看时木板上的反光更连贯。
     wood = np.array(image.pixels[:]).reshape(image.size[1],image.size[0],4)[:,:,:3]**2.2
-    save("timber", wood * (wood[:,:,:1]*1.32)**1.8)
+    timber = wood * (wood[:,:,:1]*1.32)**1.8
+    save("timber", timber)
     image.scale(896,448)
     grain = np.array(image.pixels[:]).reshape(448,896,4)[:,:,1]
     bpy.data.images.remove(image)
@@ -50,6 +52,8 @@ def maps(cache):
     for name, base in (("Cladding", .79), ("Floorboards", .62), ("Pine", .54)):
         rough = base + (.57 - grain[::2,::2]) * .35
         save(name, np.repeat(rough[...,None], 3, axis=2), raw=True)
+    worn_wood(save, timber, grain, counter=True)
+    worn_wood(save, timber, grain, counter=False)
     brass_maps(save, normals)
 
     y, x = np.mgrid[-1:1:512j,-1:1:512j]
@@ -135,7 +139,7 @@ def materials(cache):
                 tree.links.new(tex.outputs["Color"],p.inputs["Base Color"])
             if alpha == "map":
                 tree.links.new(tex.outputs["Alpha"],p.inputs["Alpha"])
-        if name in ("Pine", "Cladding", "Floorboards"):
+        if name in ("Pine", "Cladding", "Floorboards", "Footpath", "Worktop"):
             tree.links.new(picture(cache/(name+".png"),True).outputs["Color"],p.inputs["Roughness"])
         if name == "Brass":
             finish = picture(cache/"brass-finish.png", True)
@@ -161,6 +165,8 @@ def materials(cache):
 
     for name in ("Pine", "Cladding", "Floorboards"):
         material(name, texture="timber.jpg", normal="grain")
+    for name in ("Footpath", "Worktop"):
+        material(name, texture=name+".jpg", normal="grain")
     material("Rug", texture="rug.jpg", normal="nap")
     material("Wool", texture="fleece.jpg", normal="nap")
     material("Bark", rough=.9, texture="bark.jpg", normal="bark-grooves")
