@@ -2,6 +2,8 @@
 
 在桌面浏览器中走进极夜里的木屋。劈柴生火，手冲咖啡，再端着杯子到窗前看雪。场景布局见[设计图册](docs/design/README.md)。
 
+[在线试玩](https://fire-game.qq383904425.workers.dev/)
+
 ## 启动
 
 使用 Node.js 24 以上版本和 pnpm 12.9.1。在仓库根目录执行下面两条命令。
@@ -47,6 +49,14 @@ pnpm dev
 安装 Chrome 后运行 `pnpm test:e2e`。测试会构建并启动本机预览，用键鼠在同一局冲两杯咖啡。回放还会检查锁定鼠标、失焦暂停、静音和画质切换。窄屏测试会模拟触屏和浏览器拒绝锁定鼠标两种情况。使用 Chromium 或其他位置的 Chrome 时，将 `CHROME_BIN` 设为浏览器可执行文件的绝对路径。要保存实拍，将 `CABIN_SCREENSHOTS` 设为输出目录。
 
 实拍、四个 Blender 机位的对照和测试结果见[画面与操作检查](design-qa.md)。
+
+## 发布游戏
+
+合入 `main` 后，GitHub Actions 会运行测试并构建游戏。发布任务先把资源上传到 Cloudflare R2，逐个下载比对，最后更新首页。打开的游戏可以用完当前版本。刷新页面即可加载新版本。
+
+在 [Actions](https://github.com/YanAndFish/fire-game/actions/workflows/check.yml) 查看发布记录。若上传中断，在最新的 `main` 提交上重新运行任务。PR 只运行测试和构建。
+
+`deploy/worker.mjs` 对应 Cloudflare 上的 `fire-game` Worker。若修改这个文件，需要单独部署 Worker。它通过 `GAME` 绑定访问私有桶 `fire-game-assets`。轮换密钥时，用 32 字节随机数的小写十六进制字符串设置仓库的 `FIRE_GAME_DEPLOY_TOKEN`，再把这段字符串的 SHA-256 小写十六进制摘要存入 Worker 的 `PUBLISH_DIGEST`。
 
 ## 在 Blender 重建木屋
 
