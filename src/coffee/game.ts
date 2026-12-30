@@ -8,7 +8,7 @@ import { createCoffeeEffects } from './effects.ts'
 
 /** 在玩家打开帮助时提示一项当前可做的操作。 */
 export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, seated }: SimulationState): string | null {
-  if (seated) return '转头看向窗栓或边桌，按 E 或左键操作。'
+  if (seated) return '看向窗栓可以开关窗户。看向边桌可以取放咖啡。'
   if (wood === 'carried' || (roomC >= 27 && !window.open)) return null
   if (brew.cup === 'hand') return '对准窗边的扶手椅坐下。'
   if (brew.cup === 'side-table') {
@@ -26,13 +26,13 @@ export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, sea
       return stove.phase === 'lit' ? '把水壶放上炉顶加热。' : '先把水壶放上炉顶，再生火。'
     }
     if (brew.dose !== 'in-filter') return '把水壶放回台面，再准备滤纸和咖啡粉。'
-    if (brew.bloomTicksLeft > 0) return '等咖啡粉闷蒸完，再按住 E 向滤杯注水。'
-    return brew.pouredMl > 0 ? '对准滤杯，按住 E 注水。松手可以停下。' : '对准滤杯，注入少量热水闷蒸。'
+    if (brew.bloomTicksLeft > 0) return '等咖啡粉闷蒸完，再对准滤杯持续注水。'
+    return brew.pouredMl > 0 ? '对准滤杯，按住注水。松手可以停下。' : '对准滤杯，注入少量热水闷蒸。'
   }
   if (wood === 'split' || (stove.phase !== 'lit' && needsHeat)) return null
   if (kettle.location === 'sink') return '去手冲台，对准水龙头给水壶装水。也可以先取豆研磨。'
   if (brew.dose === 'none') return '对准手冲台上的豆罐，取一份咖啡豆。'
-  if (brew.dose === 'beans') return '对准手磨，按住 E 研磨咖啡豆。'
+  if (brew.dose === 'beans') return '对准手磨，按住研磨咖啡豆。'
   if (!brew.hasFilter) return '对准滤杯或旁边的滤纸，放入一张滤纸。'
   if (brew.dose === 'ground') return '对准滤杯，把磨好的咖啡粉倒进去。'
   if (kettle.location === 'rest') return '从台面提起水壶。'

@@ -11,7 +11,7 @@ import type { CabinView } from '../view/cabin.ts'
 import { canHold, type ActionSelection, type ActionTarget } from './actions.ts'
 import { readColliders } from './collision.ts'
 import { createHearthTargets, hearthSuggestion } from './hearth.ts'
-import { createCabinHud } from './hud.ts'
+import { createCabinHud, type CabinScreen } from './hud.ts'
 import { createCabinSession } from './session.ts'
 
 /** 手冲和入座可使用的场景资源。 */
@@ -61,8 +61,8 @@ export function startCabinGame(
   const visible: ActionTarget[] = []
   const pick = createAimPicker(colliders)
   let pendingTap: ActionSelection | null = null
-  let pausedByUser = false
-  let hidden = document.hidden
+  let screen: CabinScreen = 'entry'
+  let helpFromGame = false
   let last = performance.now()
   const session = createCabinSession((event) => {
     if (event.type === 'action') {
@@ -104,20 +104,44 @@ export function startCabinGame(
     return selection !== null && pendingTap?.target === selection.target && pendingTap.action === selection.action
   }
 
-  /** 暂停模拟和声音，同时清空已经开始的移动与按住操作。 */
-  function syncPause() {
-    const paused = pausedByUser || hidden
+  /** 进入菜单时冻结模拟和声音，再交还鼠标。 */
+  function show(next: CabinScreen) {
+    screen = next
+    const paused = next !== 'playing'
     session.setPaused(paused)
     audio.setPaused(paused)
-    if (paused) controls.clear()
-    hud.setPaused(pausedByUser)
+    if (paused) {
+      controls.clear()
+      controls.releasePointer()
+    }
+    if (next === 'help') {
+      hud.setSuggestion(extension?.suggestion?.(session.state) ?? hearthSuggestion(session.state))
+    }
+    hud.setScreen(next)
     last = performance.now()
   }
 
-  /** 玩家可用 Esc 或屏幕按钮切换暂停。 */
-  function togglePause() {
-    pausedByUser = !pausedByUser
-    syncPause()
+  /** 锁定请求必须在玩家点击或按键的回调里发出。 */
+  function play(event?: MouseEvent) {
+    if (document.hidden) return
+    show('playing')
+    audio.unlock()
+    const kind = event && 'pointerType' in event ? event.pointerType : ''
+    if (kind ? kind === 'mouse' : !matchMedia('(pointer: coarse)').matches) controls.lockPointer()
+  }
+
+  /** 失焦时保留已打开的指南或入口。 */
+  function pause() {
+    if (screen === 'playing') show('paused')
+  }
+
+  /** 从暂停菜单打开指南时，收起指南会回到菜单。 */
+  function toggleHelp(event?: MouseEvent) {
+    if (screen !== 'help') {
+      helpFromGame = screen === 'playing'
+      show('help')
+    } else if (helpFromGame) play(event)
+    else show('paused')
   }
 
   /** 坐姿快捷键和按钮共用与场景操作相同的模拟入口。 */
@@ -146,54 +170,47 @@ export function startCabinGame(
       if (input === 'pointer') pendingTap = null
       session.release(input)
     },
-    togglePause,
-    pause() {
-      pausedByUser = true
-      syncPause()
+    start() {
+      if (screen !== 'entry') return false
+      play()
+      return true
     },
-    visibility(next) {
-      hidden = next
-      syncPause()
+    togglePause() {
+      if (screen === 'paused') play()
+      else show('paused')
     },
+    pause,
     gesture: audio.unlock,
-    toggleHelp: hud.toggleHelp,
+    toggleHelp,
     toggleMute: () => hud.setMute(audio.toggleMute()),
     seatAction,
-    pointerLockFailed: () => hud.notify('可按住左键拖动环顾'),
+    pointerLockFailed: () => hud.notify('鼠标受窗口边缘限制，也可用方向键环顾'),
   })
   for (const { button, key } of hud.directions) controls.bindDirection(button, key)
-  hud.help.addEventListener('click', () => {
-    audio.unlock()
-    hud.toggleHelp()
-  })
+  hud.entry.addEventListener('click', play)
+  hud.help.addEventListener('click', toggleHelp)
   hud.sound.addEventListener('click', () => {
     audio.unlock()
     hud.setMute(audio.toggleMute())
   })
-  hud.pause.addEventListener('click', () => {
-    audio.unlock()
-    togglePause()
-  })
-  hud.resume.addEventListener('click', () => {
-    togglePause()
-    audio.unlock()
-  })
-  hud.lock.addEventListener('click', controls.lockPointer)
+  hud.pause.addEventListener('click', pause)
+  hud.resume.addEventListener('click', play)
   hud.lowQuality.addEventListener('click', () => {
     const enabled = hud.lowQuality.getAttribute('aria-pressed') === 'false'
     view.setLowQuality(enabled)
-    hud.lowQuality.setAttribute('aria-pressed', String(enabled))
+    hud.setQuality(enabled)
   })
   hud.drink.addEventListener('click', () => seatAction('drink'))
   hud.stand.addEventListener('click', () => seatAction('stand'))
 
   hearth.update()
   extension?.update?.(session.state, 0)
-  syncPause()
-  hud.show()
+  effects.update(session.state, getCabinFeedback(session.state), 0)
+  show('entry')
   view.renderer.setAnimationLoop((now) => {
     const delta = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
+    if (screen === 'entry') view.update(delta)
     if (!session.state.paused) {
       player.look(controls.lookX * delta * 490, controls.lookY * delta * 380)
       if (!session.state.seated) audio.step(player.move(controls.sideways, controls.forward, delta))
@@ -203,8 +220,8 @@ export function startCabinGame(
       const pointer = point ? aim(point) : center
       const pointerSelection = select(pointer)
       if (pendingTap && !isPendingTap(pointerSelection)) pendingTap = null
-      const pointIsActive = session.holdingInput === 'pointer' || (!session.holdingInput && !center && pointer !== null)
-      session.advance(delta, session.holdingInput === 'pointer' ? pointerSelection : centerSelection)
+      const pointIsActive = point !== null && (session.holdingInput === 'pointer' || (!session.holdingInput && !center))
+      session.advance(delta, pointIsActive ? pointerSelection : centerSelection)
 
       const state = session.state
       const feedback = getCabinFeedback(state)
@@ -217,9 +234,8 @@ export function startCabinGame(
           : `炉里有 ${state.stove.logs} 块柴`
         hint = { enabled: false, mode: 'press', message }
       }
-      hud.update(state.roomC, feedback, hint, !pointIsActive, controls.locked, !!centerSelection, performance.now())
+      hud.update(state.roomC, feedback, hint, !!centerSelection, performance.now())
       hud.setSeated(state.seated, state.brew.cup === 'hand')
-      if (hud.helpOpen) hud.setSuggestion(extension?.suggestion?.(state) ?? hearthSuggestion(state), controls.locked)
 
       const fireStrength = effects.update(state, feedback, delta)
       view.setFire(fireStrength, feedback.draftStrength)

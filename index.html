@@ -2,58 +2,120 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0a1119" />
     <link rel="icon" href="data:," />
     <title>极夜木屋</title>
   </head>
   <body>
     <main>
-      <canvas id="cabin" aria-label="极夜中的木屋，窗外有雪松，右侧有铸铁壁炉"></canvas>
+      <svg width="0" height="0" aria-hidden="true" class="symbols">
+        <symbol id="ridge" viewBox="0 0 230 52" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 44h62l14-11 8 4 11-9 6 4 14-17 17 19 7-6 15 12 6-4 9 8h57M92 44l11-12m14-17-5 16 5-3 5 6-1-7 16 17m4-16-3 9 4-2 6 8M78 33l-4 8 4-3 2 4m17-14-4 9 4-2M84 39l-5 5m72-7 7 7M97 49h35" />
+          <path d="M103 22a15 15 0 1 1 28 0M117 1v5m-3-2h6M86 18v6m-3-3h6m62-10v8m-4-4h8m-14 5v1M95 9v1m-30 9v1m100 4v1" />
+          <path id="fir" d="M53 44V22m0 1-4 8 4-2 4 2-4-8m-3 8-4 6 7-3 7 3-4-6m-6 5-6 7 9-3 9 3-6-7" />
+          <use href="#fir" transform="translate(128)" />
+          <use href="#fir" transform="translate(5 15) scale(.65)" />
+          <use href="#fir" transform="translate(160 15) scale(.65)" />
+        </symbol>
+        <symbol id="mouse" viewBox="0 0 18 26" fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="1" y="1" width="16" height="24" rx="8"/><path d="M1 11h16M9 1v10"/>
+          <path d="M3 9Q3 4 7 3.5V9Z" fill="currentColor"/>
+        </symbol>
+      </svg>
+      <canvas id="cabin" tabindex="-1" aria-label="极夜中的木屋，窗外有雪松，右侧有铸铁壁炉"></canvas>
       <div id="hud" hidden>
-        <div class="temperature" id="temperature" data-comfort="cold" aria-label="室温">
-          <span>室温</span> <strong id="degrees">12.0 °C</strong><span id="comfort">偏冷</span>
-        </div>
-        <nav class="toolbar" aria-label="游戏菜单">
-          <button id="sound" type="button" aria-pressed="false" title="M 切换静音">声音开</button>
-          <button id="help" type="button" aria-expanded="false" aria-controls="tips" title="H 展开帮助">帮助</button>
-          <button id="pause" type="button" title="Esc 暂停">暂停</button>
-        </nav>
-        <aside id="tips" class="tips" hidden>
-          <p id="suggestion"></p>
-          <p class="keys">WASD 移动 · 方向键或拖动环顾<br>E 或左键操作 · Esc 暂停 · M 声音</p>
-          <div class="help-controls">
-            <button id="lock" type="button">锁定鼠标</button>
-            <button id="low-quality" type="button" aria-pressed="false" title="降低画面分辨率">低画质</button>
+        <section id="entry" class="entry" hidden>
+          <div class="title-art">
+            <svg class="ridge" aria-hidden="true"><use href="#ridge"/></svg>
+            <h1>极夜木屋</h1>
+            <button id="enter" type="button" aria-keyshortcuts="Enter">
+              <span class="ornament"></span>
+              <svg class="desktop" aria-hidden="true"><use href="#mouse"/></svg>
+              <span class="desktop">点击进入木屋</span><span class="touch">轻触进入木屋</span>
+              <span class="ornament"></span>
+            </button>
+            <p class="desktop">移动鼠标环顾 <i></i> Esc 暂停</p>
+            <p class="touch">滑动环顾 <i></i> 轻触物品互动</p>
           </div>
-        </aside>
-        <div id="reticle" class="reticle" aria-hidden="true"></div>
-        <div class="feedback">
-          <p id="message" class="message" role="status" hidden></p>
-          <div id="action" class="action" hidden>
-            <kbd id="action-key" hidden></kbd><span id="action-text"></span>
-            <progress id="action-progress" max="1" value="0" aria-label="操作进度" hidden></progress>
+        </section>
+        <section id="playing" hidden>
+          <div id="temperature" data-comfort="cold" aria-label="室温">
+            <svg viewBox="0 0 52 52" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M21 48a22.5 22.5 0 1 1 10 0M26 46l2 3-2 3-2-3Z" />
+              <path stroke-dasharray="1 4.9" d="M7 26a19 19 0 0 1 38 0" />
+              <g class="frost" stroke-linecap="round" stroke-width="1.55">
+                <path id="ice" d="M26 13v26m-3-23 3 3 3-3m-6 20 3-3 3 3" />
+                <use href="#ice" transform="rotate(60 26 26)" /><use href="#ice" transform="rotate(-60 26 26)" />
+              </g>
+              <path class="warm" stroke-width="1.6" d="M25 13c7 5 3 9 7 12l1-4c8 13-4 17-7 17-8 0-12-9-6-16l1 5q6-6 4-14ZM26 37q-5-2 1-10 5 8-1 10Z" />
+            </svg>
+            <div><strong id="degrees">12.0 °C</strong><small>室温 <span id="comfort">偏冷</span></small></div>
           </div>
-        </div>
-        <p id="intro" class="intro">WASD 移动 · 向右转找劈柴墩 · H 帮助</p>
-        <div id="seat-actions" class="seat-actions" aria-label="坐姿操作" hidden>
-          <button id="drink" type="button" aria-keyshortcuts="F"><kbd aria-hidden="true">F</kbd> 喝咖啡</button>
-          <button id="stand" type="button" aria-keyshortcuts="Space"><kbd aria-hidden="true">空格</kbd> 起身</button>
-        </div>
-        <div class="movement" aria-label="移动">
-          <button type="button" data-direction="KeyW" aria-label="向前">↑</button>
-          <button type="button" data-direction="KeyA" aria-label="向左">←</button>
-          <button type="button" data-direction="KeyS" aria-label="向后">↓</button>
-          <button type="button" data-direction="KeyD" aria-label="向右">→</button>
-        </div>
-        <div id="paused" class="paused" hidden>
-          <div>
-            <p>已暂停</p>
-            <button id="resume" type="button">回到木屋</button>
+          <div class="indicators">
+            <svg id="muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-label="已静音" hidden>
+              <path d="M2 9h4l6-5v16l-6-5H2ZM16 9l6 6m0-6-6 6" />
+            </svg>
+            <button id="pause" class="touch" type="button" aria-label="暂停"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="3"><path d="M6 3v14m8-14v14"/></svg></button>
           </div>
-        </div>
+          <div id="reticle" aria-hidden="true"></div>
+          <div class="feedback">
+            <p id="message" role="status" hidden></p>
+            <div id="action" hidden>
+              <kbd id="action-key" hidden></kbd><span id="action-text"></span>
+              <progress id="action-progress" max="1" value="0" aria-label="操作进度" hidden></progress>
+            </div>
+          </div>
+          <p id="intro" class="desktop"><kbd>WASD</kbd> 移动 <i></i> 向右转找劈柴墩 <i></i> <kbd>H</kbd> 指南 <kbd>Esc</kbd> 菜单</p>
+          <div id="seat-actions" aria-label="坐姿操作" hidden>
+            <button id="drink" type="button" aria-keyshortcuts="F"><kbd class="desktop" aria-hidden="true">F</kbd> 喝咖啡</button>
+            <button id="stand" type="button" aria-keyshortcuts="Space"><kbd class="desktop" aria-hidden="true">空格</kbd> 起身</button>
+          </div>
+          <div class="movement touch" aria-label="移动">
+            <button type="button" data-direction="KeyW" aria-label="向前"></button>
+            <button type="button" data-direction="KeyA" aria-label="向左"></button>
+            <button type="button" data-direction="KeyS" aria-label="向后"></button>
+            <button type="button" data-direction="KeyD" aria-label="向右"></button>
+          </div>
+        </section>
+        <section id="paused" aria-label="暂停菜单" hidden>
+          <div class="menu">
+            <header>
+              <svg class="ridge" aria-hidden="true"><use href="#ridge"/></svg>
+              <h2>已暂停</h2>
+            </header>
+            <nav aria-label="游戏选项">
+              <button id="resume" type="button">回到木屋<kbd class="desktop">Enter</kbd></button>
+              <button id="help" type="button" aria-expanded="false" aria-controls="tips">操作指南<kbd class="desktop">H</kbd></button>
+              <button id="sound" type="button" aria-pressed="false" aria-label="静音"><span>环境声音</span><span id="sound-value">开</span></button>
+              <button id="low-quality" type="button" aria-pressed="false" aria-label="低画质"><span>画面质量</span><span id="quality-value">标准</span></button>
+            </nav>
+          </div>
+          <aside id="tips" hidden>
+            <h3>炉边手记</h3>
+            <p id="suggestion"></p>
+            <dl class="desktop">
+              <div><dt>行走</dt><dd>W A S D</dd></div>
+              <div><dt>环顾</dt><dd>移动鼠标 / 方向键</dd></div>
+              <div><dt>瞄准互动</dt><dd>鼠标左键 / E</dd></div>
+              <div><dt>喝咖啡</dt><dd>F</dd></div>
+              <div><dt>起身</dt><dd>空格</dd></div>
+              <div><dt>静音</dt><dd>M</dd></div>
+              <div><dt>暂停</dt><dd>Esc</dd></div>
+            </dl>
+            <dl class="touch">
+              <div><dt>行走</dt><dd>按住方向按钮</dd></div>
+              <div><dt>环顾</dt><dd>滑动画面</dd></div>
+              <div><dt>互动</dt><dd>轻触或按住物品</dd></div>
+            </dl>
+          </aside>
+        </section>
       </div>
-      <p id="status" class="status" role="status">正在打开木屋…</p>
+      <div id="status" role="status">
+        <svg class="ridge" aria-hidden="true"><use href="#ridge"/></svg>
+        <strong>极夜木屋</strong>
+        <span>正在打开木屋</span>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,18 +1,24 @@
 import type { MoveKey } from '../player/controls.ts'
 import type { ActionHint, CabinFeedback } from '../simulation/index.ts'
 
+export type CabinScreen = 'entry' | 'playing' | 'paused' | 'help'
+
 /** 缓存界面元素，让温度、按键和动作提示由游戏循环刷新。 */
 export function createCabinHud() {
   const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
   const root = get('hud')
+  const entry = get('entry')
+  const playing = get('playing')
   const tips = get('tips')
+  const mutedIcon = get('muted')
+  const volume = get('sound-value')
+  const quality = get('quality-value')
   const suggestion = get('suggestion')
   const pausedPanel = get('paused')
   const sound = get<HTMLButtonElement>('sound')
   const help = get<HTMLButtonElement>('help')
   const pause = get<HTMLButtonElement>('pause')
   const resume = get<HTMLButtonElement>('resume')
-  const lock = get<HTMLButtonElement>('lock')
   const lowQuality = get<HTMLButtonElement>('low-quality')
   const temp = get('temperature')
   const degrees = get('degrees')
@@ -28,7 +34,19 @@ export function createCabinHud() {
   const drink = get<HTMLButtonElement>('drink')
   const stand = get<HTMLButtonElement>('stand')
   const touch = matchMedia('(pointer: coarse)')
-  let helpOpen = false
+  const options = Array.from(pausedPanel.querySelectorAll('button'))
+  pausedPanel.addEventListener('keydown', (event) => {
+    if (event.code !== 'ArrowUp' && event.code !== 'ArrowDown') return
+    event.preventDefault()
+    const index = options.findIndex(button => button === document.activeElement)
+    const next = index + (event.code === 'ArrowUp' ? -1 : 1)
+    options[(next + options.length) % options.length].focus()
+  })
+  if (!touch.matches) {
+    // 锁定鼠标后，坐姿按钮仅用来标出快捷键。
+    drink.tabIndex = stand.tabIndex = -1
+  }
+  let introEnds = 0
   let messageEnds = 0
 
   /** 只在内容变化时修改文字，以免反复触发辅助功能播报。 */
@@ -37,48 +55,43 @@ export function createCabinHud() {
   }
 
   return {
-    sound, help, pause, resume, lock, lowQuality, drink, stand,
+    entry, sound, help, pause, resume, lowQuality, drink, stand,
     /** 界面中的方向按钮与其对应的行走按键。 */
     directions: Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-direction]')).map((button) => ({
       button,
       key: button.dataset.direction as MoveKey,
     })),
-    /** 帮助打开时为 true，可刷新下一步建议。 */
-    get helpOpen() { return helpOpen },
-    /** 模型加载后显示温度与操作提示。 */
-    show() {
+    /** 只让当前界面接收操作。返回游戏前移走按钮焦点，让空格可以起身。 */
+    setScreen(screen: CabinScreen) {
       root.hidden = false
-    },
-    /** 切换帮助面板。收起时把焦点从帮助按钮和面板移回游戏。 */
-    toggleHelp() {
-      helpOpen = !helpOpen
-      const focused = document.activeElement
-      if (!helpOpen && focused instanceof HTMLElement && (focused === help || tips.contains(focused))) {
-        focused.blur()
-      }
-      tips.hidden = !helpOpen
-      help.setAttribute('aria-expanded', String(helpOpen))
-    },
-    /** 显示当前步骤的提示和可用的观察方式。 */
-    setSuggestion(text: string, locked: boolean) {
-      setText(suggestion, text)
-      lock.hidden = locked
-    },
-    /** 暂停时盖住操作提示并显示回到木屋的按钮。 */
-    setPaused(paused: boolean) {
-      pausedPanel.hidden = !paused
-      reticle.hidden = paused
-      if (paused) {
+      entry.hidden = screen !== 'entry'
+      playing.hidden = screen !== 'playing'
+      pausedPanel.hidden = screen !== 'paused' && screen !== 'help'
+      tips.hidden = screen !== 'help'
+      help.setAttribute('aria-expanded', String(!tips.hidden))
+      if (screen === 'playing') {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        if (!introEnds) introEnds = performance.now() + 10000
+      } else {
         actionPanel.hidden = true
-        resume.focus({ preventScroll: true })
-      } else if (document.activeElement === resume) {
-        resume.blur()
+        reticle.style.removeProperty('--held')
+        if (!pausedPanel.hidden) (tips.hidden ? resume : help).focus({ preventScroll: true })
       }
     },
-    /** 更新静音按钮的文字和按下状态。 */
+    /** 根据当前炉火和手冲进度显示下一步操作。 */
+    setSuggestion(text: string) {
+      setText(suggestion, text)
+    },
+    /** 静音时在画面角落显示提示。 */
     setMute(muted: boolean) {
-      setText(sound, muted ? '声音关' : '声音开')
+      setText(volume, muted ? '关' : '开')
+      mutedIcon.toggleAttribute('hidden', !muted)
       sound.setAttribute('aria-pressed', String(muted))
+    },
+    /** 标出当前绘制分辨率对应的画质。 */
+    setQuality(low: boolean) {
+      setText(quality, low ? '流畅' : '标准')
+      lowQuality.setAttribute('aria-pressed', String(low))
     },
     /** 显示一次动作结果或暂停前的室温提醒。 */
     notify(text: string) {
@@ -105,8 +118,6 @@ export function createCabinHud() {
       roomC: number,
       feedback: CabinFeedback,
       hint: ActionHint | null,
-      keyboard: boolean,
-      locked: boolean,
       centerReady: boolean,
       now: number,
     ) {
@@ -117,15 +128,18 @@ export function createCabinHud() {
         comfort.hidden = feedback.comfort === 'comfortable'
       }
       if (!message.hidden && now >= messageEnds) message.hidden = true
+      if (!intro.hidden && now >= introEnds) intro.hidden = true
+      if (feedback.holdProgress !== null) {
+        progress.value = feedback.holdProgress
+        reticle.style.setProperty('--held', `${feedback.holdProgress}turn`)
+      } else if (!progress.hidden) reticle.style.removeProperty('--held')
+      progress.hidden = feedback.holdProgress === null
       if (reticle.dataset.ready !== String(centerReady)) reticle.dataset.ready = String(centerReady)
       actionPanel.hidden = !hint || (!message.hidden && hint.message === message.textContent)
       if (!hint) return
-      const key = locked ? 'E / 左键' : keyboard ? 'E' : touch.matches ? '轻触' : '左键'
-      actionKey.hidden = !hint.enabled
-      if (hint.enabled) setText(actionKey, key)
+      actionKey.hidden = !hint.enabled || (touch.matches && hint.mode === 'hold')
+      if (!actionKey.hidden) setText(actionKey, touch.matches ? '轻触' : '左键 / E')
       setText(actionText, hint.message)
-      progress.hidden = feedback.holdProgress === null
-      if (feedback.holdProgress !== null) progress.value = feedback.holdProgress
     },
   }
 }
