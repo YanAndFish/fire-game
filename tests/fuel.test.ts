@@ -65,3 +65,14 @@ test('长柴有短柴支撑时才翘起右端', () => {
   assert.equal(first.log.rotation.z, 0)
   assert.equal(first.log.scale.y, 1)
 })
+
+test('添柴和旧柴烧尽发生在同一帧时，新柴从干木开始', () => {
+  const { pieces: [long], sync } = stack()
+  sync(1, LOG_BURN_TICKS - 1)
+  sync(1, 0)
+  assert.ok(long.log.visible)
+  assert.equal(long.burn.value, 0)
+  assert.equal(long.log.scale.y, 1)
+  sync(1, 1)
+  assert.equal(long.burn.value, 1 / LOG_BURN_TICKS)
+})

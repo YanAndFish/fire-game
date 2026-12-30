@@ -19,8 +19,10 @@ export function createFuelStack(pieces: Billet[]) {
   let previous = 0
 
   return (count: number, ticks: number) => {
-    if (count < queue.length) {
-      for (const piece of queue.splice(0, queue.length - count)) piece.burn.value = 0
+    // 添柴动画结束和旧柴烧尽可能发生在同一帧。此时数量相同，燃烧步数会回到起点。
+    const consumed = Math.max(queue.length - count, ticks < previous ? 1 : 0)
+    if (consumed > 0) {
+      for (const piece of queue.splice(0, consumed)) piece.burn.value = 0
       previous = 0
     }
     const elapsed = Math.max(0, ticks - previous)
