@@ -266,6 +266,8 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
     lockPointer,
     /** 打开菜单时主动释放鼠标，避免浏览器的异步通知覆盖下一次进入游戏。 */
     releasePointer() {
+      // 快速开关指南时，上一轮锁定的通知可能还在排队。
+      requesting = false
       locked = false
       if (document.pointerLockElement === canvas) document.exitPointerLock()
     },

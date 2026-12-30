@@ -35,11 +35,18 @@ export function createCabinHud() {
   const stand = get<HTMLButtonElement>('stand')
   const touch = matchMedia('(pointer: coarse)')
   const options = Array.from(pausedPanel.querySelectorAll('button'))
-  pausedPanel.addEventListener('keydown', (event) => {
+  // 让高亮跟随焦点。鼠标停在选项上时，方向键也可以改变选择。
+  for (const button of options) {
+    button.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' && document.activeElement !== button) button.focus({ preventScroll: true })
+    })
+  }
+  window.addEventListener('keydown', (event) => {
+    if (pausedPanel.hidden || event.altKey || event.ctrlKey || event.metaKey) return
     if (event.code !== 'ArrowUp' && event.code !== 'ArrowDown') return
     event.preventDefault()
     const index = options.findIndex(button => button === document.activeElement)
-    const next = index + (event.code === 'ArrowUp' ? -1 : 1)
+    const next = Math.max(0, index) + (event.code === 'ArrowUp' ? -1 : 1)
     options[(next + options.length) % options.length].focus()
   })
   if (!touch.matches) {
