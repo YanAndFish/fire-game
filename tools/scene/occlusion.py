@@ -11,7 +11,7 @@ from mesh import PLAN, linear, xyz
 def bake(output):
     """用同一组固定网格计算局部遮蔽和室内漫反射。"""
     groups = {"Cabin","Entrance","WoodRack","CoffeeCounter","SupplyBench","Chair","Stove","HearthCarrier","ChimneyCollar",
-              "WallDial","SideStump","Block","Towel","DeskLamp","Carpet","HandMill","BeanJar","Trivet"}
+              "WallDial","SideStump","Block","Towel","DeskLamp","Carpet","HandMill","Trivet"}
     objects = [obj for obj in bpy.data.objects if obj.type=="MESH" and obj.parent and
                obj.parent.name in groups and obj.active_material.name not in
                ("Filament","Bulb","WindowGlass","Contact","Glass","JarGlass","Ember","Paper")]
@@ -31,7 +31,7 @@ def bake(output):
                     math.sin(i*2.39996)*math.sqrt(i/count),math.sqrt(1-i/count))) for i in range(count)]
     print("反弹光已生成",flush=True)
     for obj in objects:
-        if obj.name in ("Carpet_Wool","BeanJar_Enamel","Trivet_Wool"):
+        if obj.name in ("Carpet_Wool","Trivet_Wool"):
             continue
         tint = obj.data.color_attributes["Tint"].data
         # 批量读取法线，写完所有颜色后再让 Blender 更新一次网格。

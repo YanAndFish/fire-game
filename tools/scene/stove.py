@@ -4,6 +4,7 @@ import math
 from math import cos, sin
 from fittings import front_door_handle, hook, pull
 import hatchet
+import firebox
 from mesh import ANCHOR, TAU, Part, Vector, rng
 from room import wood_block, OAK, WALNUT
 from timber import firewood, trunk
@@ -133,10 +134,8 @@ def stove():
     stove.box((0,.421,.382),(.583,.107,.023),"Pewter",.12)
     for i in range(4):
         stove.box(((i-1.5)*.122,.425,.397),(.103,.031,.012),"Iron",.16)
-    for i in range(178):
-        x,z = rng.uniform(-.377,.377),rng.uniform(-.278,.32)
-        r = rng.uniform(.008,.041)
-        stove.pad((x,rng.uniform(.527,.561),z),(r*1.3,r*.66,r),"Ember" if i%3 else "Stone",.59,n=6,steps=3)
+    firebox.lining(stove)
+    firebox.bed(stove)
     stove.shadow((0,.164,0),1.027,.757)
     stove.finish()
 
@@ -147,36 +146,22 @@ def stove():
         for side in (-1,1):
             door.box((.447+side*(w-l)*.5,.393,z),(l,h,.075 if i==0 else .018),mat,col,.008)
             door.box((.447,.393+side*(h-l)*.5,z),(w-l*1.215,l,.076 if i==0 else .02),mat,col,.008)
-    door.box((.447,.393,.004),(.786,.652,.005),"Glass",edge=0)
+    door.batch("StoveGlass").add([(.054,.067,.005),(.84,.067,.005),(.84,.719,.005),(.054,.719,.005)],
+                                 [(0,1,2,3)],uv=[(0,0),(1,0),(1,1),(0,1)])
     for y in (.128,.66):
         door.rod((0,y-.07,0),(0,y+.07,0),.026,"Pewter",.43)
     for y in (.2235,.5005):
         door.rod((.872,y,.0375),(.872,y,.049),.026,"Iron",n=28)
     pull(door,(.872,.362,.049),.277,.0135)
     door.finish()
-    for i,(a,b,r) in enumerate((
-            ((-.326,.604,.163),(.283,.576,.073),.127),
-            ((-.239,.69,-.19),(.297,.63,.214),.11),
-            ((-.321,.676,.212),(.211,.874,.008),.108))):
-        log = Part(f"FireLog{i+1}",parent=stove)
-        billets(log,a,b,r,.027,split=True)
-        for k in range(14):
-            start = Vector(a).lerp(Vector(b),rng.random())
-            end = start+Vector((rng.uniform(.013,.057),rng.uniform(-.013,.013),.007))
-            log.tube([start,end],rng.uniform(.001,.005),"Ember",n=4)
-        log.finish()
-    tinder = Part("FireTinder",parent=stove)
-    for i in range(9):
-        x = rng.uniform(-.14,.148)
-        tinder.rod((x,.551,.299),(-x,.536,.094),.011,"Pine",OAK,n=6)
-    tinder.finish()
+    firebox.fuel(stove)
 
 
 def flames():
-    """在参考渲染中使用与浏览器相同的火焰贴图和位置。"""
-    flame = Part("FlameCards",ANCHOR["FireSource"],ANGLE)
-    for z in (-.055,-.184):
-        flame.batch("Flames").add([(-.366,-.021,z),(.366,-.021,z),(.366,.633,z),(-.366,.633,z)],
+    """为静态参考图在两根底柴的后方和间隙放置火苗。"""
+    flame = Part("FlameCards",CENTER,ANGLE)
+    for z,top in ((-.168,1.14),(.014,1.055)):
+        flame.batch("Flames").add([(-.356,.58,z),(.356,.58,z),(.356,top,z),(-.356,top,z)],
                                   [(0,1,2,3)],uv=[(0,0),(1,0),(1,1),(0,1)])
     flame.finish()
 

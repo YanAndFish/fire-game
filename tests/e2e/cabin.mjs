@@ -177,7 +177,22 @@ async function brewAndSit(page, player, screenshot) {
     await interact('StoveInteraction', '放进炉膛', 0.55)
   }
   await interact('StoveInteraction', '引火物', 0.35)
+  // 单独统计划火柴到火苗出现之间的程序链接，排除加载模型和靠近炉子时的开销。
+  await page.evaluate(() => {
+    const gl = document.querySelector('#cabin').getContext('webgl2')
+    const link = gl.linkProgram
+    let count = 0
+    gl.linkProgram = function (program) {
+      count++
+      link.call(this, program)
+    }
+    window.finishIgnition = () => {
+      gl.linkProgram = link
+      return count
+    }
+  })
   await interact('StoveInteraction', '划火柴', 1.7)
+  assert.equal(await page.evaluate(() => window.finishIgnition()), 0, '首次点火应复用已加载的着色程序')
   await screenshot('fire')
 
   for (const cup of [1, 2]) {

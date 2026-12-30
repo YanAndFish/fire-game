@@ -40,7 +40,7 @@ export function createWindowReflection(scene: Scene, model: Group, renderer: Web
         float cosine = abs(normalize(cameraPosition - world).z);
         float fresnel = .04 + .96 * pow(1. - cosine, 5.);
         vec3 reflected = texture2D(room, uv).rgb;
-        gl_FragColor = vec4(reflected, min(.24, fresnel * 1.84));
+        gl_FragColor = vec4(reflected, min(.29, fresnel * 2.42));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

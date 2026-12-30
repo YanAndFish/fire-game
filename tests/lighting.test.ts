@@ -334,3 +334,35 @@ test('玩家走动时镜像相机与玩家到主窗的距离相同', () => {
   reflect(camera, false)
   assert.deepEqual(positionsSeen, [[1, 1.5, -8], [-.5, 1, -4]])
 })
+
+test('旺火在数秒内有明显起落，炭缝的亮度变化更缓', () => {
+  const samples = Array.from({ length: 600 }, (_, i) => fireFrame(1, i / 60))
+  const light = samples.map(frame => frame.light)
+  const ember = samples.map(frame => frame.ember)
+  const means = Array.from({ length: 10 }, (_, i) =>
+    light.slice(i * 60, (i + 1) * 60).reduce((a, b) => a + b) / 60)
+  assert.ok(Math.max(...means) - Math.min(...means) > .38)
+  assert.ok(Math.min(...light) > 0)
+  assert.ok(Math.max(...ember) - Math.min(...ember) < .28)
+})
+
+test('炉门玻璃的烟渍跟着门轴转动，炉衬和炭床留在炉内', () => {
+  const glass = node('StoveDoor_StoveGlass')
+  assert.ok(node('StoveDoor').children.includes(model.nodes.indexOf(glass)))
+  const material = model.materials[model.meshes[glass.mesh].primitives[0].material]
+  assert.equal(material.alphaMode, 'BLEND')
+  assert.ok(material.pbrMetallicRoughness.baseColorTexture)
+  for (const name of ['Stove_Fireclay', 'Stove_Ember']) {
+    assert.ok(node('Stove').children.includes(model.nodes.indexOf(node(name))))
+  }
+  const bed = model.meshes[node('Stove_Ember').mesh].primitives[0]
+  assert.ok(model.materials[bed.material].emissiveTexture)
+  assert.ok(model.materials[bed.material].normalTexture)
+})
+
+test('手冲台固定阴影避开可拿走的咖啡杯', () => {
+  const [x, y, z] = plan.anchors.CupRest
+  const patch = positions('CoffeeCounter_Contact')
+  assert.ok(patch.some(([, height]) => height > y))
+  assert.ok(patch.every(([u, h, v]) => h < y || Math.hypot(x - u, z - v) > .13))
+})

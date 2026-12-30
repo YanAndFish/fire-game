@@ -230,8 +230,9 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
       const filling = holdingKettle && fill > 0 && !pouring
       desiredRotation.copy(kettleRestRotation)
       if (pouring) {
-        grounds.getWorldPosition(destination)
-        destination.y += 0.009
+        // 水流稍微没入粉床，闷蒸时随湿粉的高度移动。
+        if (wetted) wet.localToWorld(destination.set(0, .002, 0))
+        else grounds.getWorldPosition(destination)
         destination.x += 0.009 * Math.sin(time * 4)
         destination.z += 0.009 * Math.cos(time * 4)
         aim.copy(destination)

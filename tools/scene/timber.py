@@ -196,6 +196,10 @@ def trunk(part, start, end, radius, tint=1, arc=TAU, roll=0, stump=False, suppor
     chopping = part.obj.name=="Block"
     steps = 136 if stump else 72 if wide else max(7,round(28*arc/TAU))
     levels = 13 if wide else 3
+    in_stove = part.obj.name.startswith("FireLog")
+    if in_stove:
+        # 炉门近看时，沿树皮沟槽和劈面起伏细分木段。
+        steps, levels = 48, 38
     offset, phase = rng.random(), rng.uniform(0,TAU)
     height, width = relief.shape
     length = (b-a).length
@@ -210,6 +214,9 @@ def trunk(part, start, end, radius, tint=1, arc=TAU, roll=0, stump=False, suppor
             shape = .036*sin(3*angle+phase+t*.21)+.029*cos(5*angle-phase+t*.53)
             root = (.06+.07*sin(4*angle+phase))*(1-t)**3 if stump else 0
             r = radius*((.91 if stump else 1)+shape+root+.034*rough)
+            if in_stove:
+                # 树皮沿沟槽起伏。劈面边缘的半径由木段的截面决定。
+                r += .0039 * rough * sin(pi*i/steps)
             chip = chip_depth(angle,chopping) if stump and j==levels else 0
             pt = a.lerp(b,t)+(r-chip*.38)*(cos(angle)*u+sin(angle)*v)
             if stump and j==levels:

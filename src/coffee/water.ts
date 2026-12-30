@@ -1,12 +1,12 @@
 import {
-  BufferAttribute, BufferGeometry, DataTexture, LinearFilter, MathUtils, Mesh, MeshBasicMaterial,
+  BufferAttribute, BufferGeometry, DataTexture, LinearFilter, MathUtils, Mesh, MeshStandardMaterial,
   RGBAFormat, Scene, Sprite, SpriteMaterial, Vector3,
 } from 'three'
 
 /** 在两个实际出水位置之间绘制细水流。整个过程中复用同一段网格。 */
 export function createWaterStream(scene: Scene) {
-  const sides = 6
-  const segments = 12
+  const sides = 16
+  const segments = 28
   const vertices = new Float32Array((segments + 1) * sides * 3)
   const triangles: number[] = []
   for (let row = 0; row < segments; row++) {
@@ -21,7 +21,10 @@ export function createWaterStream(scene: Scene) {
   geometry.setAttribute('position', position)
   geometry.setIndex(triangles)
 
-  const material = new MeshBasicMaterial({ color: '#bed7de', transparent: true, depthWrite: false })
+  const material = new MeshStandardMaterial({
+    color: '#62838e', roughness: .072, transparent: true, depthWrite: false,
+    envMap: scene.environment, envMapIntensity: 2.34,
+  })
   const stream = new Mesh(geometry, material)
   stream.frustumCulled = false
   stream.visible = false
@@ -31,20 +34,24 @@ export function createWaterStream(scene: Scene) {
     /** 更新水流形状。向下时逐渐收细，细微的粗细变化会沿水流向下移动。 */
     draw(start: Vector3, end: Vector3, time: number, fromTap: boolean) {
       stream.visible = true
-      material.opacity = fromTap ? 0.54 : 0.73
+      material.opacity = fromTap ? .41 : .38
       for (let row = 0; row <= segments; row++) {
         const t = row / segments
-        const radius = (fromTap ? 0.003 : 0.0024) * (1 - 0.40 * t)
-          * (1 + 0.14 * Math.sin(28 * t - 16 * time))
+        // 下落时水速增大，截面积随之减小。水面的小波纹沿流向移动。
+        const wave = 31 * t - 17 * time
+        const radius = (fromTap ? .0039 : .0029) / Math.sqrt(1 + 1.82 * t)
+          * (1 + .063 * Math.sin(wave) + .034 * Math.sin(1.8 * wave))
+        const ripple = .00035 * Math.sin(t * Math.PI)
         for (let side = 0; side < sides; side++) {
           const angle = side * Math.PI * 2 / sides
           position.setXYZ(row * sides + side,
-            MathUtils.lerp(start.x, end.x, t) + radius * Math.cos(angle),
+            MathUtils.lerp(start.x, end.x, t) + radius * Math.cos(angle) + ripple * Math.sin(wave * .53),
             MathUtils.lerp(start.y, end.y, t ** 1.42),
-            MathUtils.lerp(start.z, end.z, t) + radius * Math.sin(angle))
+            MathUtils.lerp(start.z, end.z, t) + radius * Math.sin(angle) + ripple * Math.cos(wave * .68))
         }
       }
       position.needsUpdate = true
+      geometry.computeVertexNormals()
     },
     /** 隐藏当前水流。 */
     hide() { stream.visible = false },
