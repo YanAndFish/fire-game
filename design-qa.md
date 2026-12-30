@@ -24,20 +24,37 @@
 - [纸火柴盒](docs/verification/matches.jpg)有独立的纸套和内托。[豆罐](docs/verification/beans.jpg)里能看见咖啡豆的中缝。
 - [窗外全景](docs/verification/panorama.jpg)中，雪松从近岸延伸到坡下。海面的波纹会扰动冰壁倒影。
 
+## 炉火和手冲近景
+
+用同一台相机对准[设计稿](docs/design/01-hearth.jpg)中长柴搭在短柴上的位置。下表是游戏渲染器在指定燃烧步数的实拍。两根柴同时入炉，每秒对应 20 步。
+
+| 时间 | 可见变化 |
+| --- | --- |
+| [刚点火](docs/verification/fresh.jpg) | 长柴的树皮有起伏，右边短柴露出锯口。 |
+| [25 秒](docs/verification/dark.jpg) | 靠近炭床的木纹开始变黑。 |
+| [约 1 分 36 秒](docs/verification/red.jpg) | 树皮裂口透红，远离火心的部分较暗。 |
+| [3 分 8 秒](docs/verification/ash.jpg) | 炭皮逐渐覆灰，余火从裂缝透出。 |
+| [3 分 52 秒](docs/verification/spent.jpg) | 长柴变细，短柴还在发红。 |
+
+[斜看炉门](docs/verification/angle.jpg)能看到烟渍集中在玻璃边缘。炉膛背面向两侧弯曲。[从手冲台看窗户](docs/verification/glass.jpg)可对照室内倒影。
+
+比较[端杯前](docs/verification/rest.jpg)与[端杯后](docs/verification/hand.jpg)，杯底的黑影随杯子离开台面而消失。移开的滤杯落在桌上时有自己的阴影。[手冲近景](docs/verification/brew.jpg)中水流从壶嘴下落到粉床。
+
 ## 生产页面实拍
 
 以 1440 × 900、设备像素比 1 运行键盘回放。首屏左下的 12 px 提示为一行，先说如何移动和找劈柴墩。上方用 14 px 系统字显示温度和按钮。提示板的深色底能压住木纹和海面的背景变化。点火后，动作提示位于炉口下方。依次放滤纸、加粉、注水、搁壶和端杯时，动作提示指出当前目标。
 
 - [未点火的入口](docs/verification/cold-start.jpg)
 - [点火后的炉门与提示](docs/verification/lit-stove.jpg)
-- [水线、滤纸和壶嘴](docs/verification/bloom.jpg)
+- [手冲壶和滤纸](docs/verification/bloom.jpg)
 - [端咖啡坐下的窗景与操作键](docs/verification/seated.jpg)
 - [放在边桌上的咖啡与杯口蒸汽](docs/verification/side-table.jpg)
 - [390 × 780 窗口中的帮助与浏览器拒绝锁定鼠标后的提示](docs/verification/narrow.jpg)
 
 ## 运行检查
 
-- 干净目录按锁文件安装，70 项单测和生产构建通过。入口脚本最小化后约为 701 kB，超过 Vite 默认的 500 kB 提示阈值。经 gzip 压缩后约为 184 kB。
+- 82 项单测和生产构建通过。入口脚本最小化后约为 709 kB，超过 Vite 默认的 500 kB 提示阈值。经 gzip 压缩后约为 187 kB。
+- 在本机 Chrome 禁用着色器磁盘缓存后，放入一根柴并点火。记录点火后的 98 帧，WebGL 新链接 0 个着色程序。最慢一帧为 17.8 毫秒。这次测量不包含加载时预热所用的时间。
 - Chrome 在同一局走完两杯。第一杯入座后放下并取回咖啡，开关窗，并推进三分钟游戏时间。点按钮或按 H 收起帮助后，可以直接按空格起身。
 - 键盘回放检查低画质、失焦取消劈柴、14 种音效、静音和暂停。1440 × 900 下，低画质将绘制尺寸降为 1008 × 630。界面文字尺寸和相机视野不变。回放没有捕获 HTTP 错误、请求失败或控制台错误。
 - 独立桌面 Chrome 两次实际切换标签。进入后台时音频挂起。正常游戏切回时自动恢复，先按 Esc 暂停再切回时须点击回到木屋。测试启动 Chrome 时加入 `--disable-backgrounding-occluded-windows`。
@@ -48,12 +65,12 @@
 
 实测用 Apple M1、16 GB 内存、macOS 27.2.1 和 Chrome 159.0.8154.113。WebGL 使用 ANGLE Metal。默认画质下的视口为 1440 × 900，设备像素比为 1。
 
-木屋模型压缩后为 27,391,787 字节，解压后为 39,607,136 字节。反弹光数据为 291,200 字节。预览启用 gzip 时，含音效的首屏资源约为 27.5 MiB。
+木屋模型压缩后为 29,462,188 字节，解压后为 42,142,508 字节。反弹光数据为 291,200 字节。预览启用 gzip 时，含音效的首屏资源约为 29.5 MiB。
 
-从入口看向点燃的炉子，壶口冒出蒸汽，窗外有降雪。每轮测量 60 秒，三轮帧间隔的第 95 百分位分别为 16.7、16.8 和 16.7 毫秒。
+从入口看向点燃的炉子，壶口冒出蒸汽，窗外有降雪。每轮测量 60 秒，三轮帧间隔的第 95 百分位分别为 33.3、16.8 和 16.8 毫秒，中位数为 16.8 毫秒。
 
 ## 资源与重建
 
-生产页面加载 [GLB 模型](public/cabin/cabin.glb)、[反弹光数据](public/cabin/indirect.bin)、[火焰图](public/cabin/flame.png)和 [14 个音效](public/audio/)。GLB 内嵌 60 张贴图。[场景清单](src/view/cabin.json)中的锚点和碰撞盒均可在模型中按名称找到。
+生产页面加载 [GLB 模型](public/cabin/cabin.glb)、[反弹光数据](public/cabin/indirect.bin)、[火焰噪声贴图](public/cabin/flame.png)和 [14 个音效](public/audio/)。GLB 内嵌 64 张贴图。[场景清单](src/view/cabin.json)中的锚点和碰撞盒均可在模型中按名称找到。
 
 按 [Blender 重建步骤](README.md#在-blender-重建木屋)可生成可编辑的 Blender 工程、运行所需的场景资源和四个机位的参考渲染。

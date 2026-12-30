@@ -126,7 +126,7 @@ def build():
                               export_gpu_instances=True,export_animations=False)
     stove.flames()
     for obj in bpy.data.objects:
-        if obj.type == "MESH" and obj.active_material.name in ("Filament","Bulb","JarGlass","Contact","Glass","WindowGlass","Flames"):
+        if obj.type == "MESH" and obj.active_material.name in ("Filament","Bulb","JarGlass","Contact","Glass","StoveGlass","WindowGlass","Flames"):
             obj.visible_shadow = False
     cycles_tint()
     reference_lighting(scene)

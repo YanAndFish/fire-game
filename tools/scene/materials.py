@@ -3,6 +3,7 @@
 import bpy
 import numpy as np
 from mesh import ROOT, linear
+import firebox
 from brass import brass_maps
 from finishes import finishes
 from wear import worn_wood
@@ -14,7 +15,7 @@ from upholstery import wool_maps
 
 def sin_wave(t,i):
     """随火焰高度增加横向扰动。"""
-    return (.092*np.sin(t*8.23+i*.75)+.041*np.sin(t*15.2+i*3))*t
+    return (.071*np.sin(t*6.8+i*.75)+.024*np.sin(t*13.2+i*3))*t
 
 
 def maps(cache):
@@ -64,6 +65,7 @@ def maps(cache):
     worn_wood(save, timber, grain, counter=False)
     brass_maps(save, normals)
     finishes(save, normals)
+    firebox.textures(save,normals)
 
     y, x = np.mgrid[-1:1:512j,-1:1:512j]
     timber_maps(save, normals)
@@ -99,7 +101,7 @@ def maps(cache):
     v = (y+1)*.5
     flame = np.zeros_like(x)
     core = np.zeros_like(x)
-    curl = sum(np.sin(x*rng.uniform(7,55)+v*rng.uniform(14,88)+rng.uniform(-3,3))*.008
+    curl = sum(np.sin(x*rng.uniform(7,35)+v*rng.uniform(7,36)+rng.uniform(-3,3))*.0043
                for _ in range(13))
     for i in range(22):
         base = rng.uniform(-.89,.89)
@@ -108,13 +110,13 @@ def maps(cache):
         t = np.clip(v/height,0,1)
         center = base*(1-t*.196) + sin_wave(t,i) + curl*.84
         width = size * np.maximum(.008, (1-t)**.84)
-        noise = 1 + np.sin(v*39+x*12+i)*.24 + .18*np.sin(v*67-x*48)
+        noise = 1 + np.sin(v*23+x*12+i)*.21 + .13*np.sin(v*49-x*26)
         distance = abs(x-center) / np.maximum(.001,width*noise)
         mask = np.clip((1-t)*21,0,1)
         flame = np.maximum(flame,np.exp(-distance**2*.94)*mask)
         core = np.maximum(core,np.exp(-distance**2*2.7)*mask*(1-t)**.66)
     color = np.dstack((np.ones_like(x),.091+.81*core**.92,.003+.356*core**1.74))
-    save("flame",np.dstack((color,flame**.72*np.clip((1-abs(x))*16,0,1))),True)
+    save("flame-still",np.dstack((color,flame**.72*np.clip((1-abs(x))*16,0,1))),True)
     save("shade", np.dstack((np.zeros((*x.shape,3)), np.maximum(0,1-x*x-y*y)**2*0.79))[::4,::4], True)
 
 
@@ -126,7 +128,7 @@ def materials(cache):
         """贴图与直接配色二选一。glow 给灯罩及天空提供亮度。"""
         mat = bpy.data.materials.new(name)
         mat.use_nodes = True
-        mat.use_backface_culling = name not in ("Paper","Sky","Flames","Glass","WindowGlass","Sea","Wool","Linen","Ice","Fir","Steel")
+        mat.use_backface_culling = name not in ("Paper","Sky","Flames","Glass","StoveGlass","WindowGlass","Sea","Wool","Linen","Ice","Fir","Steel")
         tree = mat.node_tree
         p = tree.nodes.get("Principled BSDF")
         p.inputs["Base Color"].default_value = (*linear(color),1)
@@ -167,7 +169,9 @@ def materials(cache):
             tree.links.new(picture(cache/(normal+".png"),True).outputs["Color"], n.inputs["Color"])
             tree.links.new(n.outputs["Normal"], p.inputs["Normal"])
         if glow:
-            if texture:
+            if name == "Ember":
+                tree.links.new(picture(cache/"fissure.jpg").outputs["Color"],p.inputs["Emission Color"])
+            elif texture:
                 tree.links.new(tex.outputs["Color"],p.inputs["Emission Color"])
             else:
                 p.inputs["Emission Color"].default_value = (*linear(color),1)
@@ -210,11 +214,13 @@ def materials(cache):
     material("JarGlass","deeee9",.078,alpha=.084)
     material("Bulb","ffedcf",.052,alpha=.055)
     material("Filament","ffb749",glow=18)
-    material("Ember","f8370c",glow=1.95)
+    material("Fireback",rough=.91,metal=.19,texture="sooty-iron.jpg",normal="sooty-iron-grain")
+    material("Ember",rough=.94,texture="cinder.jpg",normal="cinder-pits",glow=5.5)
+    material("StoveGlass",rough=.149,texture="soot.png",alpha="map")
     material("Glass","a6b7ca",.165,alpha=.12)
     material("WindowGlass","d5e6ff",.055,alpha=.036)
     material("Contact","000000",texture="shade.png",alpha="map")
-    material("Flames",texture="flame.png",glow=3.27,alpha="map")
+    material("Flames",texture="flame-still.png",glow=3.27,alpha="map")
 
 
 def cycles_tint():

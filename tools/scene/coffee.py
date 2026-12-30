@@ -96,24 +96,23 @@ def brewing():
     rng = Random(2832)
     foam = Part("WetGrounds",(0,.032,0),parent=dripper)
     colors = ("4b2816","66341a","422311","462311","653c20","452310")
-    verts,faces,tints = [],[],[]
-    for j in range(18):
+    verts,faces,tints = [(0,.0034,0)],[],[linear("3f200e")]
+    for j in range(1,25):
         for i in range(120):
-            a,t = i*TAU/120, j/17
-            r = (.035+.0039*cos(20*a)*t**7)*t
-            h = .0025-.0022*t*t + rng.uniform(-.00033,.00038)
+            a,t = i*TAU/120, j/24
+            r = (.0359+.0041*cos(20*a)*t**7)*t
+            h = .0034-.0028*t*t + rng.uniform(-.00013,.00014)
             verts.append((r*cos(a),h,r*sin(a)))
-            ring = 14+1.14*cos(6*a)+.77*sin(17*a)+rng.uniform(-1.31,1.31)
+            ring = 19+1.14*cos(6*a)+.77*sin(17*a)+rng.uniform(-1.31,1.31)
             color = rng.choice(("c48b52","b47444","d2a273")) if abs(j-ring)<1.27 else rng.choice(colors)
             tints.append(linear(color))
-            if j:
-                k,s = (j-1)*120+i,(j-1)*120+(i+1)%120
-                faces.append((k,s,s+120,k+120))
+            k,s = 1+(j-1)*120+i,1+(j-1)*120+(i+1)%120
+            faces.append((0,s,k) if j==1 else (k-120,s-120,s,k))
     foam.batch("Grounds").add(verts,faces,tints)
     for i in range(94):
         a,r = rng.random()*TAU,rng.uniform(.014,.029)
         size = rng.uniform(.00018,.00151)
-        foam.pad((r*cos(a),.0024-.0017*(r/.03)**2,r*sin(a)),(size,.00051,size),
+        foam.pad((r*cos(a),.0034-.0028*(r/.036)**2,r*sin(a)),(size,.00051,size),
                  "Grounds",rng.choice(("b47642","e7bd80","271609")),n=6,steps=3)
     foam.finish()
     spares = Part("PaperStack",(-2.703,TOP,-.359))
@@ -289,7 +288,8 @@ def counter():
     table.box((-2.956,.879,1.26),(.91,.102,.28),tint="edc69e",edge=.009,grain=2)
     for x,w in ((-3.291,.24),(-2.556,.11)):
         table.box((x,.879,.77),(w,.102,.7),tint="edc69e",grain=2)
-    for name,scale in (("CupRest",.113),("Beans",.131),("KettleRest",.206),("Grinder",.112)):
+    # 壶垫和手磨固定在桌上，能拿走的器具由游戏按落点绘制接触阴影。
+    for name,scale in (("KettleRest",.15),("Grinder",.112)):
         x,_,z = ANCHOR[name]
         table.shadow((x,.931,z),scale,scale)
     basin(table)
