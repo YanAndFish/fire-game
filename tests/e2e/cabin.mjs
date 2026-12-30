@@ -136,21 +136,51 @@ function createPlayer(page) {
   return { tick, hold, look, walk, aim, interact, useSeatCamera, restoreStandingPosition }
 }
 
-/** 按住斧头时模拟浏览器失焦，确认旧输入已松开。 */
-async function checkBlur(page, player) {
+/** 浏览器异步通知鼠标锁定变化。回放手动推进游戏帧，等待锁定时用定时器轮询。 */
+async function checkLock(page, locked) {
+  await page.waitForFunction(expected => {
+    const canvas = document.querySelector('#cabin')
+    return (document.pointerLockElement === canvas) === expected
+      && (getComputedStyle(canvas).cursor === 'none') === expected
+  }, locked, { polling: 50 })
+}
+
+/** 先用鼠标移开准星，再按反方向移回。检查左键松开和窗口失焦能否取消劈柴。 */
+async function checkMouse(page, player, screenshot) {
   const progress = page.locator('#action-progress')
   await player.aim(plan.anchors.Chop)
+  await checkLock(page, true)
+  const action = page.locator('#action')
+  assert.match(await action.innerText(), /劈柴/)
+  await page.mouse.move(490, 120, { steps: 4 })
+  await player.tick(0.12)
+  assert.ok(!await action.isVisible() || !(await action.innerText()).includes('劈柴'), '松开鼠标时移动也能转头')
+  await page.mouse.move(120, 120, { steps: 4 })
+  await player.tick(0.12)
+  assert.match(await action.innerText(), /劈柴/)
+  await page.mouse.down()
+  await player.tick(0.25)
+  assert.ok(await progress.isVisible(), '按住左键可以操作准星下的物品')
+  await page.mouse.up()
+  await player.tick(0.12)
+  assert.ok(!await progress.isVisible(), '松开左键取消劈柴')
   await page.keyboard.down('KeyE')
   try {
     await player.tick(0.45)
     assert.ok(await progress.isVisible(), '按住 E 时显示劈柴进度')
+    await screenshot('chop')
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await checkLock(page, false)
+    assert.ok(await page.locator('#paused').isVisible(), '切出窗口时暂停并释放鼠标')
     await player.tick(1.5)
-    assert.ok(!await progress.isVisible(), '失焦后收起劈柴进度')
-    assert.match(await page.locator('#action-text').innerText(), /劈柴/)
   } finally {
     await page.keyboard.up('KeyE')
   }
+  await page.keyboard.press('Enter')
+  await checkLock(page, true)
+  await player.tick(0.12)
+  assert.ok(!await progress.isVisible(), '失焦后收起劈柴进度')
+  assert.match(await action.innerText(), /劈柴/)
 }
 
 /** 从入口生火，并在同一局冲两杯咖啡。第一杯坐下后可以开关窗。 */
@@ -169,7 +199,7 @@ async function brewAndSit(page, player, screenshot) {
   await interact('Matches', '火柴')
   for (let i = 0; i < 2; i++) {
     await walk(chop)
-    if (i === 0) await checkBlur(page, player)
+    if (i === 0) await checkMouse(page, player, screenshot)
     await interact('Chop', '劈柴', 1.65)
     assert.ok(!await page.locator('#intro').isVisible(), '劈好木柴后收起入口提示')
     await interact('Logs', '拿起劈好')
@@ -259,9 +289,10 @@ async function brewAndSit(page, player, screenshot) {
     assert.equal(await quality.getAttribute('aria-pressed'), 'true')
     await quality.press('Space')
     assert.equal(await quality.getAttribute('aria-pressed'), 'false', '帮助打开时空格可激活已聚焦的按钮')
-    assert.ok(await page.locator('#stand').isVisible())
     if (cup === 1) await page.keyboard.press('KeyH')
     else await help.click()
+    await checkLock(page, true)
+    assert.ok(await page.locator('#stand').isVisible())
     await hold('Space', 0.4)
     assert.equal(await help.getAttribute('aria-expanded'), 'false', '收起帮助后按空格不会重新打开帮助')
     assert.equal(await quality.getAttribute('aria-pressed'), 'false', '收起帮助后按空格不会切换画质')
@@ -283,6 +314,8 @@ async function checkQuality(page, tick, screenshot) {
   const original = await size()
   const quality = page.getByRole('button', { name: '低画质' })
   await page.keyboard.press('KeyH')
+  await checkLock(page, false)
+  await screenshot('guide')
   assert.equal(await quality.getAttribute('aria-pressed'), 'false')
   await quality.press('Enter')
   assert.equal(await quality.getAttribute('aria-pressed'), 'true')
@@ -324,17 +357,69 @@ async function checkAudio(page, tick) {
 
 /** 第一次开启声音时，音频等到退出暂停才开始播放。 */
 async function checkPausedAudioStartup(page) {
-  await page.keyboard.press('Escape')
-  assert.ok(await page.locator('#paused').isVisible())
-  await page.keyboard.press('KeyH')
+  await page.keyboard.press('KeyM')
+  await page.keyboard.press('KeyM')
   await page.waitForFunction(count => window.readTestAudio().files.length >= count,
     expectedSounds.length, { polling: 50 })
   const audio = await page.evaluate(() => window.readTestAudio())
   assert.equal(audio.state, 'suspended', '暂停时第一次开启音频会挂起播放')
   assert.deepEqual(audio.starts, [])
-  await page.keyboard.press('Escape')
+  await page.mouse.click(120, 120)
+  await checkLock(page, true)
   await page.waitForFunction(() => window.readTestAudio().state === 'running', undefined, { polling: 50 })
-  await page.keyboard.press('KeyH')
+}
+
+/** 在窄窗口拒绝指针锁，检查免按键环顾以及触屏菜单。 */
+async function checkNarrow(browser, url, output) {
+  for (const hasTouch of [false, true]) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 780 }, hasTouch })
+    try {
+      await installClock(page)
+      await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('浏览器拒绝锁定鼠标'))
+      })
+      await page.goto(url)
+      await page.locator('#entry').waitFor()
+      const player = createPlayer(page)
+      await player.tick(0.1)
+      if (hasTouch) await page.touchscreen.tap(195, 200)
+      else await page.mouse.click(20, 120)
+      await player.tick(0.12)
+      assert.ok(await page.locator('#playing').isVisible())
+      assert.ok(!await page.evaluate(() => document.pointerLockElement))
+      const path = output && join(output, hasTouch ? 'touch.jpg' : 'narrow.jpg')
+      if (path) await page.screenshot({ path, quality: 95 })
+      if (hasTouch) {
+        assert.ok(!await page.locator('#message').isVisible(), '触屏进入时跳过锁定请求')
+        assert.ok(await page.locator('[data-direction="KeyW"]').isVisible())
+        await page.locator('#pause').tap()
+        await page.locator('#help').tap()
+        assert.ok(await page.locator('#tips .touch').isVisible())
+        await page.locator('#resume').tap()
+        assert.ok(await page.locator('#playing').isVisible())
+      } else {
+        assert.match(await page.locator('#message').innerText(), /方向键/)
+        await player.walk([0, 1.46], [1.04, 1.46])
+        await player.aim(plan.anchors.Chop)
+        const action = page.locator('#action')
+        assert.match(await action.innerText(), /劈柴/)
+        await page.mouse.move(380, 120, { steps: 3 })
+        await player.tick(0.12)
+        assert.ok(!await action.isVisible() || !(await action.innerText()).includes('劈柴'), '窗口内移动鼠标可以转头')
+        await page.mouse.move(20, 120, { steps: 3 })
+        await player.tick(0.12)
+        assert.match(await action.innerText(), /劈柴/)
+        await page.mouse.down()
+        await player.tick(0.3)
+        assert.ok(await page.locator('#action-progress').isVisible(), '锁定失败时左键也对准屏幕中心')
+        await page.mouse.up()
+        await player.tick(0.12)
+        assert.ok(!await page.locator('#action-progress').isVisible())
+      }
+    } finally {
+      await page.close()
+    }
+  }
 }
 
 /** 在随机的本地端口启动生产预览并运行完整回放。 */
@@ -367,18 +452,38 @@ async function run() {
     try {
       await installClock(page)
       await observeAudio(page)
-      await page.goto(`http://127.0.0.1:${port}/`)
+      const url = `http://127.0.0.1:${port}/`
+      await page.goto(url)
       await page.locator('#hud').waitFor({ state: 'visible' })
-      assert.match(await page.locator('#intro').innerText(), /向右转找劈柴墩/)
-      await checkPausedAudioStartup(page)
       const player = createPlayer(page)
       await player.tick(0.12)
+      await checkLock(page, false)
+      await screenshot('welcome')
+      await checkPausedAudioStartup(page)
+      await player.tick(0.12)
+      assert.match(await page.locator('#intro').innerText(), /向右转找劈柴墩/)
       await screenshot('entry')
+      await page.evaluate(() => document.exitPointerLock())
+      await checkLock(page, false)
+      await page.locator('#paused').waitFor({ state: 'visible' })
+      await screenshot('menu')
+      await page.locator('#sound').hover()
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'sound')
+      await page.keyboard.press('ArrowUp')
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'help')
+      const highlighted = await page.locator('#paused nav button').evaluateAll(buttons =>
+        buttons.filter(button => getComputedStyle(button, '::before').opacity === '1').map(button => button.id))
+      assert.deepEqual(highlighted, ['help'], '方向键移动后只有当前选项的菱形高亮')
+      await page.keyboard.press('ArrowUp')
+      await page.mouse.move(120, 120)
+      await page.keyboard.press('Enter')
+      await checkLock(page, true)
       await checkQuality(page, player.tick, screenshot)
       await brewAndSit(page, player, screenshot)
       await checkAudio(page, player.tick)
+      await checkNarrow(browser, url, output)
       assert.deepEqual(errors, [])
-      console.log('同一局完成两杯手冲，已检查画质、14 种音效、静音和暂停。')
+      console.log('同一局完成两杯手冲。已检查鼠标环顾、暂停菜单、画质切换、14 种音效和模拟触屏。')
     } catch (error) {
       if (errors.length) console.error(errors)
       await screenshot('failed').catch(() => {})

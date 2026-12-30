@@ -70,24 +70,24 @@ export function createHearthTargets({ model }: CabinView) {
 
 /** 根据手中的柴、炉火和室温，提供当前可以做的一步。 */
 export function hearthSuggestion({ wood, stove, window, roomC, hasTinder, hasMatches }: SimulationState): string {
-  if (roomC >= 27 && !window.open) return '屋里偏热。去左边的小窗，按 E 开窗通风。'
+  if (roomC >= 27 && !window.open) return '屋里偏热。去左边的小窗，开窗通风。'
   if (wood === 'carried') {
-    return stove.logs === 3 ? '炉里已有三块柴。可把手里的柴放回木墩旁。' : '去右侧炉门前，按 E 把柴放进去。'
+    return stove.logs === 3 ? '炉里已有三块柴。可把手里的柴放回木墩旁。' : '去右侧炉门前，把柴放进去。'
   }
   if (stove.phase !== 'lit' && stove.logs > 0) {
     if (window.open) return '先去左边的小窗关窗，再回炉边点火。'
-    if (stove.phase === 'out' && !hasTinder) return '回入口旁的小桌，按 E 拿起桦皮卷。旁边是红色火柴盒。'
-    if (!hasMatches) return '回入口旁的小桌，按 E 拿起桦皮卷旁的红色火柴盒。'
+    if (stove.phase === 'out' && !hasTinder) return '回入口旁的小桌，拿起桦皮卷。旁边是红色火柴盒。'
+    if (!hasMatches) return '回入口旁的小桌，拿起桦皮卷旁的红色火柴盒。'
     return stove.phase === 'primed'
-      ? '对准炉门，按 E 划火柴。'
-      : '对准炉门，按 E 放入桦皮引火。'
+      ? '对准炉门，划火柴。'
+      : '对准炉门，放入桦皮引火。'
   }
   if (stove.logs === 3) return window.open
     ? '开窗正在降温。感觉合适时可以关窗。'
     : '炉里已有三块柴。等烧完一块，再添柴。'
-  if (wood === 'split') return '低头对准木墩旁的劈柴，按 E 拿起。'
+  if (wood === 'split') return '低头拿起木墩旁劈好的柴。'
   if (window.open && (roomC < 24 || stove.logs <= 1)) return '去左边的小窗关窗，留住屋内的暖气。'
-  if (stove.logs < 2) return '去入口右侧的劈柴台，对准木墩上的圆木，按住 E。'
+  if (stove.logs < 2) return '去入口右侧的劈柴台，对准圆木，按住不放就能劈柴。'
   if (window.open) return '开窗正在降温。感觉合适时可以关窗。'
   return '炉火正在给屋子升温。可以添柴，或到窗前看雪。'
 }

@@ -4,7 +4,7 @@ import { createCabin } from './view/cabin.ts'
 import { startCabinGame } from './world/game.ts'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#cabin')!
-const status = document.querySelector<HTMLParagraphElement>('#status')!
+const status = document.querySelector<HTMLDivElement>('#status')!
 
 try {
   const view = await createCabin(canvas)
