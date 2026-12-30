@@ -4,7 +4,8 @@ from math import sin, cos, pi
 from random import Random
 import numpy as np
 from mesh import Part, TAU, linear
-from timber import noise, scales, trunk
+from timber import noise, scales
+from fuel import billets
 
 
 def textures(save, normals):
@@ -25,14 +26,15 @@ def textures(save, normals):
     save("cinder",crust[...,None]*[1,.925,.88])
     normals("cinder-pits",relief,2.1)
     save("fissure",np.dstack((glow,glow**2*.29,glow**4*.034)))
-    # 炉衬共用按高度展开的烟痕。边角的烟垢向下延伸，热流冲刷处露出耐火砖。
+    # 一张贴图沿两侧和背面展开。烟尘在上部和内角聚集，向下留下深浅不同的烟道。
     cloud = sum(noise(rng,u,v,w,h)*a for w,h,a in
                 ((7,4,.38),(17,11,.23),(34,28,.15),(76,65,.09),(169,145,.055)))
     streaks = noise(rng,u,v,93,9)
-    smoke = np.clip(.04+.71*v+1.2*(u-.5)**2+cloud+.086*streaks+grain,0,1)
-    clay = np.clip(.29+.11*fine+grain,.064,.48)*(1-smoke*.94)**1.65
-    save("fireclay",clay[...,None]*[1,.86,.71]+.006)
-    normals("fireclay-grain",fine*.13+grain+cloud*.14,2.1)
+    corner = np.exp(-32*abs(abs(u-.5)-.19))
+    smoke = np.clip(.16+.66*v+.4*corner+cloud+.095*streaks+grain,0,1)
+    iron = (.083+.036*fine+.16*grain)*(1-.91*smoke)+.009
+    save("sooty-iron",iron[...,None]*[1,.97,.94])
+    normals("sooty-iron-grain",fine*.072+grain*.52+cloud*.09,1.6)
     # 玻璃上沿和角落挂灰最多，细灰沿竖直方向聚成短纹。
     edge = np.minimum(np.minimum(u,1-u),np.minimum(v,1-v))
     rim = np.exp(-edge*10)
@@ -54,28 +56,20 @@ def textures(save, normals):
 
 
 def lining(stove):
-    """错开耐火砖接缝。靠近挡烟板的砖面熏黑，二次进气管的孔朝向柴堆。"""
-    r = Random(490)
-    for row in range(4):
-        y = .608+row*.168
-        tone = (.62,.48,.31,.16)[row]
-        for side in (-1,1):
-            for i in range(3):
-                stove.box((.379*side,y,-.185+i*.226),(.026,.165,.223),
-                          "Fireclay",tone*r.uniform(.57,.87),.004)
-        edges = (-.366,-.187,.079,.366) if row%2 else (-.366,-.09,.186,.366)
-        for a,b in zip(edges,edges[1:]):
-            stove.box(((a+b)*.5,y,-.29),(b-a-.003,.165,.029),
-                      "Fireclay",tone*r.uniform(.82,1.11),.004)
-    brick = stove.batch("Fireclay")
-    corner = 0
-    for face in brick.faces:
-        # 网格已转为 Blender 坐标，第三个分量是高度。
-        for index in face:
-            x,z,y = brick.points[index]
-            u = .5+x/.76 if z>.263 else .5-z/.7
-            brick.uv[corner] = (u,(y-.51)/.76)
-            corner += 1
+    """沿炉膛内角弯出连续的铸铁内壁，在上方安装挡烟板和进气管。"""
+    edge = [(-.366,.312)]
+    for side in (-1,1):
+        for i in range(9):
+            angle = (i if side<0 else 8-i)*pi/16
+            edge.append((side*(.331+.035*cos(angle)),-.239-.035*sin(angle)))
+    edge.append((.366,.312))
+    distance = [0]
+    for (x,z),(xx,zz) in zip(edge,edge[1:]):
+        distance.append(distance[-1]+((xx-x)**2+(zz-z)**2)**.5)
+    n = len(edge)
+    wall = [(x,y,z) for y in (.522,1.204) for x,z in edge]
+    uv = [(d/distance[-1],v) for v in (0,1) for d in distance]
+    stove.batch("Fireback").add(wall,[(i,i+1,i+1+n,i+n) for i in range(n-1)],.76,uv)
     stove.box((0,1.187,-.063),(.726,.037,.5),"Iron",.36,.006,rot=(.115,0,0))
     stove.rod((-.37,1.095,-.212),(.37,1.095,-.212),.025,"Iron",.56,n=24)
     for j in range(-9,10):
@@ -90,7 +84,7 @@ def lining(stove):
         x = i*.052
         stove.box((x,.59,.02),(.024,.021,.47),"Iron",.45,.004)
         if i%2 == 0:
-            stove.beam((x,.579,.234),(x,.65,.272),.025,.024,"Iron",.68,.005)
+            stove.beam((x,.579,.234),(x,.626,.284),.019,.019,"Iron",.51,.005)
 
 
 def clinker(part, r, x, y, z, radius):
@@ -138,17 +132,18 @@ def bed(stove):
         center = max(0,1-7.8*x*x-11*z*z)
         size = r.uniform(.012,.034) if i<184 else r.uniform(.003,.014)
         clinker(stove,r,x,.54+center*.032+size*.42,z,size)
+    # 炉排间留有尚未落下的碎炭，炉口边缘沉积细灰。
+    for i in range(215):
+        x = r.randrange(-6,6)*.052+.026+r.uniform(-.012,.012)
+        z = r.uniform(-.19,.295)
+        size = r.uniform(.012,.032) if i<118 else r.uniform(.004,.013)
+        y = .589+r.uniform(-.009,.009) if z<.248 else .579+r.uniform(-.014,.009)
+        clinker(stove,r,x,y,z,size)
 
 
 def fuel(stove):
-    """两根底柴平放在炉排上，第三根斜压在前后两根柴上。"""
-    for i,(a,b,radius,roll) in enumerate((
-            ((-.316,.611,.127),(.281,.612,.082),.091,-1.45),
-            ((-.288,.601,-.112),(.326,.601,-.074),.083,-1.57),
-            ((-.255,.681,-.157),(.259,.711,.164),.086,-pi))):
-        log = Part(f"FireLog{i+1}",parent=stove)
-        trunk(log,a,b,radius,.84,pi,roll)
-        log.finish()
+    """在劈柴之间铺上引火的刨花和桦树皮。"""
+    billets(stove)
     tinder = Part("FireTinder",parent=stove)
     r = Random(26)
     for i in range(11):

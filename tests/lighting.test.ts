@@ -121,6 +121,7 @@ test('炉膛的三块柴可以单独显隐', () => {
     const children = node(name).children.map((i: number) => model.nodes[i].name)
     assert.ok(children.includes(name + '_Bark'))
     assert.ok(children.includes(name + '_EndGrain'))
+    assert.ok(children.includes(name + '_Pine'))
   }
 })
 
@@ -346,13 +347,22 @@ test('旺火在数秒内有明显起落，炭缝的亮度变化更缓', () => {
   assert.ok(Math.max(...ember) - Math.min(...ember) < .28)
 })
 
-test('炉门玻璃的烟渍跟着门轴转动，炉衬和炭床留在炉内', () => {
+test('炉膛内壁从炉排下方到挡烟板之间没有横缝', () => {
+  const wall = positions('Stove_Fireback')
+  const levels = new Set(wall.map(([, y]) => y))
+  assert.equal(levels.size, 2)
+  assert.ok(Math.min(...levels) < .54 && Math.max(...levels) > 1.18)
+  const back = wall.filter(([, , z]) => z < -.273)
+  assert.ok(back.some(([x]) => x < -.32) && back.some(([x]) => x > .32))
+})
+
+test('炉门玻璃的烟渍跟着门轴转动，内壁和炭床留在炉内', () => {
   const glass = node('StoveDoor_StoveGlass')
   assert.ok(node('StoveDoor').children.includes(model.nodes.indexOf(glass)))
   const material = model.materials[model.meshes[glass.mesh].primitives[0].material]
   assert.equal(material.alphaMode, 'BLEND')
   assert.ok(material.pbrMetallicRoughness.baseColorTexture)
-  for (const name of ['Stove_Fireclay', 'Stove_Ember']) {
+  for (const name of ['Stove_Fireback', 'Stove_Ember']) {
     assert.ok(node('Stove').children.includes(model.nodes.indexOf(node(name))))
   }
   const bed = model.meshes[node('Stove_Ember').mesh].primitives[0]

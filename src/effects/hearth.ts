@@ -27,13 +27,12 @@ const WOOD_MOTION_SECONDS = 0.48
 const FIRE_MOTION_SECONDS = 0.82
 
 /** 用已导出的物件表现劈柴、拿放柴、炉门与温度计。 */
-export function createHearthEffects({ model, scene, camera, renderer }: CabinView) {
+export function createHearthEffects({ model, scene, camera, renderer, setFuel }: CabinView) {
   const node = (name: string) => model.getObjectByName(name)!
   const axe = node('Axe')
   const chopLog = node('ChopLog')
   const splitLogs = node('SplitLogs')
   const door = node('StoveDoor')
-  const logs = ['FireLog1', 'FireLog2', 'FireLog3'].map(node)
   const tinder = node('FireTinder')
   const birch = node('BirchRoll')
   const matchbox = node('Matchbox')
@@ -43,13 +42,14 @@ export function createHearthEffects({ model, scene, camera, renderer }: CabinVie
   const matchboxY = matchbox.position.y
   const birchY = birch.position.y
   const carried = new Group()
-  const looseLog = logs[0].clone()
+  const looseLog = node('FireLog1').clone()
+  looseLog.rotation.set(0, 0, 0)
   // 手上的柴与炉内木柴共用几何体，只有炉内的材质会炭化。
   looseLog.traverse(node => {
     if (node instanceof Mesh) node.material = node.material.clone()
   })
   carried.add(looseLog)
-  // 炉膛内的网格以炉子地面为原点。握在手上时以柴块中心定位。
+  // 握在手上时以柴块中心定位。
   looseLog.position.sub(new Box3().setFromObject(carried).getCenter(new Vector3()))
   carried.scale.setScalar(0.77)
   scene.add(carried)
@@ -143,7 +143,7 @@ export function createHearthEffects({ model, scene, camera, renderer }: CabinVie
       const swing = MathUtils.smoothstep(fireMotion, 0, 0.20) * (1 - MathUtils.smoothstep(fireMotion, 0.47, FIRE_MOTION_SECONDS))
       door.rotation.y = doorRest - swing * 0.94
       const loading = woodMotion?.to === 'stove' ? 1 : 0
-      for (const [index, log] of logs.entries()) log.visible = index < state.stove.logs - loading
+      setFuel(state.stove.logs - loading, state.stove.burnTicks)
       tinder.visible = state.stove.phase === 'primed' && (stoveMotion !== 'add-tinder' || fireMotion >= 0.24)
 
       carried.visible = state.wood === 'carried' || woodMotion !== null

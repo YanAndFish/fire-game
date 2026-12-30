@@ -51,6 +51,8 @@ export interface CabinView {
   model: Group
   /** 将相机放到指定的参考位置。 */
   frame(name: CameraName): void
+  /** 同步入炉的柴量和当前这根柴已经燃烧的步数。 */
+  setFuel(count: number, ticks: number): void
   /** 设置 0 到 1 的火势。 */
   setFire(strength: number, draft?: number): void
   /** 设置窗扇的目标开合状态。 */
@@ -502,6 +504,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   new ResizeObserver(resize).observe(canvas)
   frame('entry')
   // 窗中倒影使用线性色彩空间。加载时分别绘制倒影和屏幕画面，预热两种着色程序。
+  fuels[0].visible = true
   firebox.sheets.visible = true
   renderer.setScissor(0, 0, 1, 1)
   renderer.setScissorTest(true)
@@ -515,6 +518,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   }
   return {
     scene, camera, renderer, model, frame,
+    setFuel: firebox.setFuel,
     setFire(strength, nextDraft = 0) {
       fireStrength = MathUtils.clamp(strength, 0, 1)
       draft = nextDraft

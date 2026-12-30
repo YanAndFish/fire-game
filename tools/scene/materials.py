@@ -214,7 +214,7 @@ def materials(cache):
     material("JarGlass","deeee9",.078,alpha=.084)
     material("Bulb","ffedcf",.052,alpha=.055)
     material("Filament","ffb749",glow=18)
-    material("Fireclay",rough=.93,texture="fireclay.jpg",normal="fireclay-grain")
+    material("Fireback",rough=.91,metal=.19,texture="sooty-iron.jpg",normal="sooty-iron-grain")
     material("Ember",rough=.94,texture="cinder.jpg",normal="cinder-pits",glow=5.5)
     material("StoveGlass",rough=.149,texture="soot.png",alpha="map")
     material("Glass","a6b7ca",.165,alpha=.12)
