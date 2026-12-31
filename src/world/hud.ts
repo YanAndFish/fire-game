@@ -12,6 +12,8 @@ export function createCabinHud() {
   const tips = get('tips')
   const mutedIcon = get('muted')
   const volume = get('sound-value')
+  const music = get<HTMLButtonElement>('music')
+  const musicValue = get('music-value')
   const quality = get('quality-value')
   const suggestion = get('suggestion')
   const pausedPanel = get('paused')
@@ -52,7 +54,7 @@ export function createCabinHud() {
     options[(next + options.length) % options.length].focus()
   })
   if (!touch.matches) {
-    // 锁定鼠标后，坐姿按钮仅用来标出快捷键。
+    // 锁定鼠标后，快捷操作按钮仅用来标出快捷键。
     inspect.tabIndex = drink.tabIndex = stand.tabIndex = -1
   }
   let introEnds = 0
@@ -64,7 +66,7 @@ export function createCabinHud() {
   }
 
   return {
-    entry, sound, help, pause, resume, lowQuality, drink, stand, inspect,
+    entry, sound, music, help, pause, resume, lowQuality, drink, stand, inspect,
     /** 界面中的方向按钮与其对应的行走按键。 */
     directions: Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-direction]')).map((button) => ({
       button,
@@ -97,6 +99,11 @@ export function createCabinHud() {
       mutedIcon.toggleAttribute('hidden', !muted)
       sound.setAttribute('aria-pressed', String(muted))
     },
+    /** 配乐单独开关，总静音时也可以调整这项设置。 */
+    setMusic(enabled: boolean) {
+      setText(musicValue, enabled ? '开' : '关')
+      music.setAttribute('aria-pressed', String(enabled))
+    },
     /** 标出当前绘制分辨率对应的画质。 */
     setQuality(low: boolean) {
       setText(quality, low ? '流畅' : '标准')
@@ -121,13 +128,11 @@ export function createCabinHud() {
     },
     /** 入座后隐藏方向按钮。手里有咖啡时才显示饮用按钮。 */
     setSeated(seated: boolean, drinkable: boolean) {
-      const hideControls = !seated
-      if (seatActions.hidden !== hideControls) {
-        seatActions.hidden = hideControls
-        root.classList.toggle('seated', seated)
-      }
-      const hideDrink = !drinkable
-      if (drink.hidden !== hideDrink) drink.hidden = hideDrink
+      const hidden = !seated && !drinkable
+      if (seatActions.hidden !== hidden) seatActions.hidden = hidden
+      if (stand.hidden === seated) stand.hidden = !seated
+      if (drink.hidden === drinkable) drink.hidden = !drinkable
+      root.classList.toggle('seated', seated)
     },
     /** 更新一行温度和当前目标的操作提示。 */
     update(

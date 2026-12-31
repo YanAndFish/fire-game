@@ -15,14 +15,18 @@ function createSnowpack(
   const cols = Math.ceil(width / cell)
   const rows = Math.ceil(depth / cell)
   const geometry = new PlaneGeometry(width, depth, cols, rows).rotateX(-Math.PI / 2)
-  const position = geometry.getAttribute('position')
-  const normal = geometry.getAttribute('normal')
+  const position = geometry.getAttribute('position') as BufferAttribute
+  const normal = geometry.getAttribute('normal') as BufferAttribute
+  position.setUsage(DynamicDrawUsage)
+  normal.setUsage(DynamicDrawUsage)
   const triangles = geometry.index!.setUsage(DynamicDrawUsage)
   const stride = cols + 1
   const mass = new Float32Array(position.count)
   const heights = new Float32Array(position.count)
   const caps = new Float32Array(position.count)
   for (let i = 0; i < caps.length; i++) {
+    // 消除旋转平面产生的高度误差，让未落雪的顶点恰好贴在平面上。
+    position.setY(i, 0)
     const z = position.getZ(i) + back + depth / 2
     // 窗扇下的雪会被压实。靠屋内的部分可以在窗框外沿堆高。
     const edge = name === 'FrameSnow' ? MathUtils.smoothstep(z, -2.902, -2.89) * .008 : 0
@@ -55,12 +59,34 @@ function createSnowpack(
   cover.receiveShadow = true
   cover.visible = false
   parent.add(cover)
+  // 记录每行有雪的范围。厚度计算还需要落点四周的一圈格子。
+  const start = new Int32Array(rows + 1).fill(cols)
+  const end = new Int32Array(rows + 1)
+
+  /** 将落点相邻的列纳入这一行的重算范围。 */
+  function include(row: number, col: number) {
+    if (row <= 0 || row >= rows) return
+    start[row] = Math.min(start[row], Math.max(1, col - 1))
+    end[row] = Math.max(end[row], Math.min(cols - 1, col + 1))
+  }
+
+  /** 视线离开雪面时显卡可能跳过上传，合并这段时间内改过的顶点。 */
+  function upload(attribute: BufferAttribute, first: number, last: number) {
+    const pending = attribute.updateRanges[0]
+    const from = Math.min(first * attribute.itemSize, pending?.start ?? Infinity)
+    const to = Math.max((last + 1) * attribute.itemSize, pending ? pending.start + pending.count : 0)
+    attribute.clearUpdateRanges()
+    attribute.addUpdateRange(from, to - from)
+    attribute.needsUpdate = true
+  }
+
   /** 将紧邻雪团的三角形写到索引开头。没有积雪的地面无需逐帧绘制。 */
   function rebuild() {
     let count = 0
     for (let row = 0; row < rows; row++) {
-      const end = row * stride + cols
-      for (let a = row * stride; a < end; a++) {
+      const first = row * stride + Math.min(start[row], start[row + 1]) - 1
+      const last = row * stride + Math.max(end[row], end[row + 1])
+      for (let a = first; a <= last; a++) {
         const b = a + stride
         if (!(heights[a] || heights[a + 1] || heights[b] || heights[b + 1])) continue
         triangles.setXYZ(count, a, b, a + 1)
@@ -73,24 +99,47 @@ function createSnowpack(
     triangles.clearUpdateRanges()
     triangles.addUpdateRange(0, count)
     triangles.needsUpdate = true
-    for (let i = 0; i < heights.length; i++) {
-      const h = heights[i]
-      position.setY(i, h)
-      if (!h) {
-        tint.setXYZW(i, .14, .20, .28, 0)
-        normal.setXYZ(i, 0, 1, 0)
-        continue
+    let first = heights.length
+    let last = -1
+    for (let row = 1; row < rows; row++) {
+      if (end[row] < start[row]) continue
+      const from = row * stride + start[row]
+      const to = row * stride + end[row]
+      first = Math.min(first, from)
+      last = to
+      let empty = true
+      for (let i = from; i <= to; i++) {
+        if (mass[i] || heights[i]) empty = false
+        updateVertex(i)
       }
-      const dx = heights[i - 1] - heights[i + 1]
-      const dz = heights[i - stride] - heights[i + stride]
-      const length = Math.sqrt(dx * dx + 4 * cell * cell + dz * dz)
-      normal.setXYZ(i, dx / length, 2 * cell / length, dz / length)
-      // 雪脚和雪团之间的凹处接到的天光较少。
-      const valley = heights[i - 1] + heights[i + 1] + heights[i - stride] + heights[i + stride] - 4 * h
-      const shade = (.29 + .71 * Math.min(1, h / .005)) * (1 - .35 * MathUtils.clamp(valley / cell, 0, 1))
-      tint.setXYZW(i, shade * .81, shade * .91, shade, Math.min(1.35, h * 1400))
+      if (empty) {
+        start[row] = cols
+        end[row] = 0
+      }
     }
-    tint.needsUpdate = normal.needsUpdate = position.needsUpdate = true
+    if (last < first) return
+    upload(tint, first, last)
+    upload(normal, first, last)
+    upload(position, first, last)
+  }
+
+  /** 用邻点的高度差计算雪面的倾斜方向和阴影。 */
+  function updateVertex(i: number) {
+    const h = heights[i]
+    position.setY(i, h)
+    if (!h) {
+      tint.setXYZW(i, .14, .20, .28, 0)
+      normal.setXYZ(i, 0, 1, 0)
+      return
+    }
+    const dx = heights[i - 1] - heights[i + 1]
+    const dz = heights[i - stride] - heights[i + stride]
+    const length = Math.sqrt(dx * dx + 4 * cell * cell + dz * dz)
+    normal.setXYZ(i, dx / length, 2 * cell / length, dz / length)
+    // 雪脚和雪团之间的凹处接到的天光较少。
+    const valley = heights[i - 1] + heights[i + 1] + heights[i - stride] + heights[i + stride] - 4 * h
+    const shade = (.29 + .71 * Math.min(1, h / .005)) * (1 - .35 * MathUtils.clamp(valley / cell, 0, 1))
+    tint.setXYZW(i, shade * .81, shade * .91, shade, Math.min(1.35, h * 1400))
   }
 
   let elapsed = 0
@@ -98,6 +147,7 @@ function createSnowpack(
   let dirty = false
 
   return {
+    cover,
     y,
     /** 返回雪花是否落在这块表面。重叠处的雪会堆高。 */
     land(x: number, z: number, size: number) {
@@ -122,7 +172,10 @@ function createSnowpack(
             if (Math.hypot(px + 2.85, pz + 1.5) < .079 || Math.hypot(px + 2.75, pz + 1.12) < .10
               || Math.hypot(px + 3.281, pz + 1.718) < .128) continue
           }
-          const index = j * (cols + 1) + i
+          include(j - 1, i)
+          include(j, i)
+          include(j + 1, i)
+          const index = j * stride + i
           const amount = (.00068 + .00172 * size) * weight * (.64 + .72 * random())
           mass[index] = Math.min(.014, mass[index] + amount)
         }
@@ -136,10 +189,16 @@ function createSnowpack(
       elapsed += dt
       melting += dt * Math.max(0, roomC) ** 1.5 * .0000019
       if (elapsed < .1) return
-      for (let i = 0; i < mass.length; i++) mass[i] = Math.max(0, mass[i] - melting)
+      if (melting > 0) {
+        for (let j = 1; j < rows; j++) {
+          for (let i = j * stride + start[j]; i <= j * stride + end[j]; i++) {
+            mass[i] = Math.max(0, mass[i] - melting)
+          }
+        }
+      }
       // 新雪蓬松，多次堆积后逐渐压实。相邻格子共享一部分厚度，让雪团表面连成圆弧。
       for (let j = 1; j < rows; j++) {
-        for (let i = j * stride + 1; i < j * stride + cols; i++) {
+        for (let i = j * stride + start[j]; i <= j * stride + end[j]; i++) {
           const adjacent = mass[i - 1] + mass[i + 1] + mass[i - stride] + mass[i + stride]
           const fill = .6 * mass[i] + .1 * adjacent
           heights[i] = fill > .000025 ? caps[i] * (1 - Math.exp(-6.3 * fill / caps[i])) : 0
@@ -210,7 +269,7 @@ export function createWindowSnow(parent: Object3D, sash: Object3D) {
   let seconds = 0
 
   /** 雪花越过窗框后逐渐失去水平速度。落下时就近堆在碰到的表面。 */
-  return (dt: number, opening: number, draft: number, roomC: number, pixels: number, reduce: boolean) => {
+  const update = (dt: number, opening: number, draft: number, roomC: number, pixels: number, reduce: boolean) => {
     if (dt <= 0) return
     seconds += dt
     material.uniforms.pixels.value = pixels
@@ -271,4 +330,27 @@ export function createWindowSnow(parent: Object3D, sash: Object3D) {
     radius.needsUpdate = position.needsUpdate = count > 0
     for (const surface of surfaces) surface.update(dt, roomC)
   }
+
+  /** 加载场景时各画一个点或三角形，让显卡提前准备飞雪和雪面。 */
+  function warmup(render: () => void) {
+    const objects = [air, ...surfaces.map(surface => surface.cover)]
+    const saved = objects.map(({ visible, frustumCulled, geometry }) =>
+      ({ visible, frustumCulled, ...geometry.drawRange }))
+    try {
+      for (const object of objects) {
+        object.visible = true
+        object.frustumCulled = false
+        object.geometry.setDrawRange(0, object === air ? 1 : 3)
+      }
+      render()
+    } finally {
+      objects.forEach((object, i) => {
+        const { visible, frustumCulled, start, count } = saved[i]
+        object.visible = visible
+        object.frustumCulled = frustumCulled
+        object.geometry.setDrawRange(start, count)
+      })
+    }
+  }
+  return Object.assign(update, { warmup })
 }

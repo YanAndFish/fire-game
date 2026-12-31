@@ -1,11 +1,16 @@
 import type { CabinAction } from '../simulation/index.ts'
 
-const HEARTH_SOUNDS = ['wind', 'hearth', 'handle', 'chop', 'wood', 'match', 'step', 'step2'] as const
-const ACTION_SOUND: Partial<Record<CabinAction, string>> = {
-  'toggle-window': 'handle',
-  chop: 'chop',
-  'add-wood': 'wood',
-  ignite: 'match',
+const HEARTH_SOUNDS = ['night', 'wind', 'hearth', 'handle', 'chop', 'wood', 'match', 'step', 'step2'] as const
+const ACTION_SOUND: Partial<Record<CabinAction, [string, number]>> = {
+  'toggle-window': ['handle', .47],
+  chop: ['chop', .45],
+  'add-wood': ['wood', .37],
+  ignite: ['match', .52],
+}
+
+/** 近处能听清爆裂声。距离增加时，室内反射的部分让炉火声传到门边。 */
+export function hearthGain(strength: number, distance: number) {
+  return Math.sqrt(strength) * (.30 + .76 / (1 + .38 * distance))
 }
 
 /** 已启动的持续声音及其当前目标音量。 */
@@ -126,19 +131,19 @@ export function createCabinAudio(directory: string) {
       if (volume !== 0 && Math.abs(loop.volume - volume) < 0.009) return
       if (volume === loop.volume) return
       loop.volume = volume
-      loop.gain.gain.setTargetAtTime(volume, context.currentTime, 0.18)
+      loop.gain.gain.setTargetAtTime(volume, context.currentTime, name === 'night' ? .42 : .18)
     },
     /** 只在模拟确认动作生效后播放对应声音。 */
     playAction(action: CabinAction) {
-      const name = ACTION_SOUND[action]
-      if (name) play(name, action === 'chop' ? 0.38 : 0.28)
+      const sound = ACTION_SOUND[action]
+      if (sound) play(...sound)
     },
     /** 每走出一步播放一个脚步声，靠在墙上时不会原地踏步。 */
     step(distance: number) {
       footDistance += distance
       if (footDistance < 0.65) return
       footDistance -= 0.65
-      play(alternate ? 'step2' : 'step', 0.20)
+      play(alternate ? 'step2' : 'step', 0.23)
       alternate = !alternate
     },
   }

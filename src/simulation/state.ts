@@ -19,7 +19,7 @@ export type CabinAction = HoldAction | 'take-wood' | 'return-wood' | 'add-wood'
   | 'fill-kettle' | 'empty-kettle' | 'set-kettle-on-stove' | 'take-kettle-from-stove'
   | 'set-kettle-down' | 'take-kettle-from-rest' | 'take-beans' | 'add-filter'
   | 'add-grounds' | 'bloom' | 'take-cup' | 'set-cup-down' | 'take-cup-from-table' | 'return-cup'
-  | 'sit' | 'stand' | 'drink'
+  | 'sit' | 'sit-bench' | 'stand' | 'drink'
 
 /** 炉膛中的引火状态和剩余燃料。 */
 export interface StoveState {
@@ -97,8 +97,8 @@ export interface SimulationState {
   readonly kettle: KettleState
   /** 备料、冲泡和杯子的位置。 */
   readonly brew: BrewState
-  /** 玩家是否坐在窗边。 */
-  readonly seated: boolean
+  /** 玩家坐在哪张椅子上。站立时为 null。 */
+  readonly seat: 'chair' | 'bench' | null
   /** 当前按住的动作，空闲时为 null。 */
   readonly holding: HeldAction | null
 }
@@ -211,7 +211,7 @@ export function createSimulation(): SimulationState {
     roomC: 12,
     kettle: { location: 'sink', waterMl: 0, waterC: 12, hasBoiled: false },
     brew: emptyBrew(),
-    seated: false,
+    seat: null,
     holding: null,
   }
 }

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PerspectiveCamera, Ray, Vector3 } from 'three'
+import { Group, PerspectiveCamera, Ray, Vector3 } from 'three'
 import { createAimPicker, type AimTarget } from '../src/player/aim.ts'
 import { createPlayerCamera } from '../src/player/camera.ts'
 import { getCabinFeedback, STEP_SECONDS, type SimulationEvent } from '../src/simulation/index.ts'
 import { hearthActions, type ActionTarget } from '../src/world/actions.ts'
 import { PLAYER_RADIUS, readColliders, walk } from '../src/world/collision.ts'
+import { createHearthTargets } from '../src/world/hearth.ts'
+import plan from '../src/view/cabin.json' with { type: 'json' }
 import { createCabinSession } from '../src/world/session.ts'
 
 const wall = { name: 'Wall', min: [-3, 0, -0.2], max: [3, 3, 0] }
@@ -196,4 +198,30 @@ test('查看水壶结束后恢复之前的朝向', () => {
   assert.ok(camera.rotation.x < -1)
   for (let i = 0; i < 30; i++) player.inspect(false, .03)
   assert.ok(before.angleTo(camera.quaternion) < .00001)
+})
+
+test('开关窗可瞄准窗格的四角，射线错开窗框时选不中', () => {
+  const model = new Group()
+  for (const name of ['WindowSash', 'Stove', 'Cabin_Pine']) {
+    const node = new Group()
+    node.name = name
+    model.add(node)
+  }
+  const sash = model.getObjectByName('WindowSash')!
+  sash.position.set(-2.75, .721, -2.947)
+  const hearth = createHearthTargets({ model })
+  const windows = hearth.targets.filter(target => target.host === 'FrontWall')
+  const pick = createAimPicker(readColliders(plan.colliders))
+  const eye = new Vector3(-2.05, 1.53, -1.78)
+  for (const angle of [0, 65]) {
+    sash.rotation.y = angle * Math.PI / 180
+    hearth.update()
+    for (const x of [-2.65, -1.65]) {
+      for (const y of [.84, 1.88]) {
+        assert.ok(pick(lookAt(eye, new Vector3(x, y, -2.9)), windows))
+      }
+    }
+    assert.equal(pick(lookAt(eye, new Vector3(-1.09, 1.38, -2.9)), windows), null)
+    assert.equal(pick(lookAt(eye, new Vector3(-2.18, 2.18, -2.9)), windows), null)
+  }
 })

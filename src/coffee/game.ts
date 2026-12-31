@@ -7,14 +7,15 @@ import { createCoffeeTargets } from './actions.ts'
 import { createCoffeeEffects } from './effects.ts'
 
 /** 在玩家打开帮助时提示一项当前可做的操作。 */
-export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, seated }: SimulationState): string | null {
-  if (seated) return '看向窗栓可以开关窗户。看向边桌可以取放咖啡。'
+export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, seat }: SimulationState): string | null {
+  if (brew.cup === 'hand' && brew.pouredMl > 0) return '拿着咖啡就能喝。也可以坐在门边长椅或窗边扶手椅上喝。'
+  if (seat === 'bench') return '起身后可以走回手冲台。'
+  if (seat === 'chair') return '看向左边的窗格可以开关窗户。看向边桌可以取放杯子。'
   if (wood === 'carried' || (roomC >= 27 && !window.open)) return null
   if (brew.cup === 'hand' && !brew.pouredMl) return '对准手冲台上的滤杯，把空杯放回去。'
   if (brew.cup === 'side-table' && !brew.pouredMl) {
     return kettle.location === 'hand' ? '先放下水壶，再从边桌拿起空杯。' : '从边桌拿起空杯，放回手冲台。'
   }
-  if (brew.cup === 'hand') return '对准窗边的扶手椅坐下。'
   if (brew.cup === 'side-table') {
     return kettle.location === 'hand'
       ? '先把水壶放回手冲台，再拿起边桌上的杯子。'
@@ -50,6 +51,8 @@ export function createCoffeeGame({ view, audio, targets, notify }: CabinExtensio
   const sideTable = coffeeTargets.find(({ id }) => id === 'SideTable')!
   const windows = targets.filter(({ id }) => id === 'WindowInteraction' || id === 'OpenWindowFrame')
   const seating = createSeating(view, windows, sideTable)
+  // 长椅离边桌和窗户都很远。喝咖啡和起身使用单独的按键。
+  const benchTargets = [] as const
   const paper = view.model.getObjectByName('PaperStack')!
   targets.push(...coffeeTargets, {
     id: 'PaperStack',
@@ -69,14 +72,14 @@ export function createCoffeeGame({ view, audio, targets, notify }: CabinExtensio
       effects.onEvent(event)
       if (event.type === 'boiled') notify('水开了')
       if (event.type !== 'action') return
-      if (event.action === 'sit' || event.action === 'stand') seating.setSeated(state.seated)
+      seating.setSeat(state.seat)
       if (event.action === 'grind') notify('咖啡豆磨好了')
       if (event.action === 'empty-kettle') notify('水已倒空')
       if (event.action === 'drink') notify('可以把空杯放在边桌，或带回手冲台')
       if (event.action === 'pour') notify('咖啡冲好了')
     },
     suggestion: coffeeSuggestion,
-    aimTargets: ({ seated }) => seated ? seating.seatedTargets : undefined,
-    aimCollider: ({ seated }) => seated ? SEAT_COLLIDER : undefined,
+    aimTargets: ({ seat }) => seat === 'chair' ? seating.seatedTargets : seat === 'bench' ? benchTargets : undefined,
+    aimCollider: ({ seat }) => seat === 'chair' ? SEAT_COLLIDER : undefined,
   }
 }

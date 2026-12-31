@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import { getCarriedItem } from '../simulation/index.ts'
 import type { ActionTarget } from '../world/actions.ts'
 import { actionTarget, type CabinAnchor } from '../world/hearth.ts'
@@ -51,6 +51,11 @@ export function createCoffeeTargets(): ActionTarget[] {
     }, 'Counter'),
     { ...cup, visible: ({ brew }) => brew.cup === 'dripper' || (brew.cup === 'hand' && !brew.pouredMl) },
     target('Seat', 0.25, () => 'sit', 'Chair'),
+    {
+      id: 'Bench', host: 'Bench', action: () => 'sit-bench',
+      position: new Vector3(-2.04, .484, 2.48), radius: 0, reach: 2.15,
+      bounds: new Box3(new Vector3(-2.43, .40, 2.28), new Vector3(-.93, .49, 2.83)),
+    },
     { ...table, visible: ({ brew }) => brew.cup === 'hand' || brew.cup === 'side-table' },
   ]
 }

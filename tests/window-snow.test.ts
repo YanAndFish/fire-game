@@ -15,7 +15,7 @@ function windowScene() {
   const advance = (seconds: number, open: boolean, roomC: number) => {
     for (let i = 0; i < seconds * 10; i++) update(.1, open ? 1 : 0, open ? .65 : 0, roomC, 900, false)
   }
-  return { scene, air, floor, advance }
+  return { scene, air, floor, advance, update }
 }
 
 /** 返回雪层最高处相对支撑面的高度。 */
@@ -77,4 +77,21 @@ test('开窗时窗帘下摆起伏，关窗后回到静止位置', () => {
   curtain(3, 0, 0)
   curtain(6, 0, 0)
   assert.deepEqual(vertices.array, rest)
+})
+
+test('预热只画最少的图元，结束后雪层隐藏', () => {
+  const { scene, update, advance, floor } = windowScene()
+  const snow = scene.children as (Mesh | Points)[]
+  const before = snow.map(item => ({ ...item.geometry.drawRange, culled: item.frustumCulled }))
+  update.warmup(() => {
+    assert.equal(snow.length, 6)
+    for (const item of snow) {
+      assert.ok(item.visible && !item.frustumCulled)
+      assert.equal(item.geometry.drawRange.count, item instanceof Points ? 1 : 3)
+    }
+  })
+  assert.ok(snow.every(item => !item.visible))
+  assert.deepEqual(snow.map(item => ({ ...item.geometry.drawRange, culled: item.frustumCulled })), before)
+  advance(1, false, 12)
+  assert.equal(peak(floor), 0)
 })
