@@ -1,4 +1,4 @@
-import { Raycaster, Vector3, type Intersection } from 'three'
+import { Box3, Raycaster, Vector3, type Intersection } from 'three'
 import type { SimulationState } from '../simulation/index.ts'
 import plan from '../view/cabin.json' with { type: 'json' }
 import type { CabinView } from '../view/cabin.ts'
@@ -19,7 +19,7 @@ export function actionTarget(
 }
 
 /** 返回炉火与窗户的动作，以及每帧刷新窗把手位置的方法。 */
-export function createHearthTargets({ model }: CabinView) {
+export function createHearthTargets({ model }: Pick<CabinView, 'model'>) {
   const sash = model.getObjectByName('WindowSash')!
   const stove = model.getObjectByName('Stove')!
   const woodenWalls = model.getObjectByName('Cabin_Pine')!
@@ -37,12 +37,14 @@ export function createHearthTargets({ model }: CabinView) {
     ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.23, 'FrontWall'),
     isObscured,
   }
-  const frameLocal = new Vector3(0.30, 0.68, 0.065)
+  // 用窗洞朝向屋内的一面选取，斜看时准星落在旁边的立柱上就不会选中。
+  const frameFace = -2.8955
   const frame: ActionTarget = {
-    ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.28, 'FrontWall'),
+    ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0, 'FrontWall'),
     id: 'OpenWindowFrame',
-    isObscured,
-    visible: ({ window }) => window.open,
+    position: new Vector3(-2.146, 1.351, frameFace),
+    bounds: new Box3(new Vector3(-2.75, .721, frameFace), new Vector3(-1.542, 1.981, frameFace)),
+    reach: 2.1,
   }
   const front = new Vector3(0, 0, 1).transformDirection(stove.matrixWorld)
   const logs = actionTarget('Logs', hearthActions.Logs, 0.24, 'SplitPile')
@@ -58,12 +60,10 @@ export function createHearthTargets({ model }: CabinView) {
   ]
   return {
     targets,
-    /** 开窗动画中的把手仍可操作。 */
+    /** 让操作点跟着把手转动。 */
     update() {
       handle.position.copy(handleLocal)
       sash.localToWorld(handle.position)
-      frame.position.copy(frameLocal)
-      sash.localToWorld(frame.position)
     },
   }
 }

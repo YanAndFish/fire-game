@@ -109,7 +109,7 @@ test('闷蒸时吹熄炉火后，可用剩柴重新烧水冲完咖啡', () => {
   assert.equal(getActionHint(primed, 'ignite').message, '风太大，关窗后再点火')
   const finished = play(primed, 'toggle-window', 'ignite', 8, 'take-kettle-from-stove', 'pour', 10.5,
     'set-kettle-down', 'take-cup', 'sit', 'drink')
-  assert.equal(finished.seated, true)
+  assert.equal(finished.seat, 'chair')
   assert.equal(finished.brew.cup, 'hand')
   assert.equal(finished.stove.logs, 1)
 })
@@ -156,9 +156,9 @@ test('暂停时冻结时间，恢复后需要重新按键才会研磨', () => {
 
 test('空手入座后可以开关窗和起身', () => {
   const seated = play(createSimulation(), 'sit', 'toggle-window')
-  assert.ok(seated.seated && seated.window.open)
+  assert.ok(seated.seat && seated.window.open)
   const standing = play(seated, 'toggle-window', 'stand')
-  assert.equal(standing.seated, false)
+  assert.equal(standing.seat, null)
   assert.equal(standing.window.open, false)
 })
 
@@ -173,7 +173,7 @@ test('咖啡喝完后可以重新取料冲第二杯', () => {
     'take-kettle-from-stove', 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup', 'sit', 'drink')
   assert.equal(second.brew.cup, 'hand')
   assert.equal(second.brew.pouredMl, 0)
-  assert.equal(second.seated, true)
+  assert.equal(second.seat, 'chair')
 })
 
 test('相同命令和等待时间得到相同状态与事件', () => {
@@ -225,4 +225,18 @@ test('空杯在边桌时不能冲下一杯', () => {
   assert.equal(getActionHint(brewed, 'drink').enabled, false)
   const away = play(brewed, 'set-cup-down', 'stand', 'take-kettle-from-rest', 'fill-kettle')
   assert.equal(getActionHint(away, 'bloom').message, '先把边桌上的杯子放回手冲台')
+})
+
+test('站着或坐在门边长椅上都能喝完手中的咖啡', () => {
+  const cup = play(prepare(light(2)), 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup')
+  const bench = play(cup, 'sit-bench')
+  assert.equal(bench.seat, 'bench')
+  for (const state of [cup, bench]) {
+    const empty = play(state, 'drink')
+    assert.equal(empty.seat, state.seat)
+    assert.equal(empty.brew.cup, 'hand')
+    assert.equal(empty.brew.pouredMl, 0)
+    assert.equal(getActionHint(empty, 'drink').enabled, false)
+  }
+  assert.equal(play(bench, 'stand').seat, null)
 })

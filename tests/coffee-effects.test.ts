@@ -93,7 +93,7 @@ test('坐下看向边桌时，手里的杯底高于木扶手', () => {
   camera.position.fromArray(plan.cameras.seat.position)
   camera.lookAt(new Vector3().fromArray(plan.anchors.SideTable))
   const state = createSimulation()
-  effects.update({ ...state, seated: true, brew: { ...state.brew, cup: 'hand' } }, 0.025)
+  effects.update({ ...state, seat: 'chair' as const, brew: { ...state.brew, cup: 'hand' } }, 0.025)
   assert.ok(new Box3().setFromObject(cup).min.y > 0.73)
   effects.dispose()
 })
@@ -103,7 +103,7 @@ test('从座位把杯子放到树墩上时，杯底越过扶手后才落到桌�
   const table = new Vector3().fromArray(plan.anchors.SideTable)
   camera.position.fromArray(plan.cameras.seat.position)
   camera.lookAt(table)
-  const state = { ...createSimulation(), seated: true }
+  const state = { ...createSimulation(), seat: 'chair' as const }
   effects.update({ ...state, brew: { ...state.brew, cup: 'hand' } }, 0.025)
   const placing = { ...state, brew: { ...state.brew, cup: 'side-table' as const } }
   for (let i = 0; i < 48; i++) {
@@ -156,7 +156,7 @@ test('喝完后空杯回到手中', () => {
   const { effects, cup, camera } = createView()
   const initial = createSimulation()
   camera.position.fromArray(plan.cameras.seat.position)
-  const state = { ...initial, seated: true, brew: { ...initial.brew, cup: 'hand' as const } }
+  const state = { ...initial, seat: 'chair' as const, brew: { ...initial.brew, cup: 'hand' as const } }
   effects.update({ ...state, brew: { ...state.brew, pouredMl: 250 } }, 0)
   const hand = cup.position.clone()
   effects.onEvent({ type: 'action', action: 'drink' })

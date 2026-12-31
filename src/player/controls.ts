@@ -33,8 +33,8 @@ interface ControlHandlers {
   readonly toggleMute: () => void
   /** 掀开或盖上手中水壶的盖子。 */
   readonly inspectKettle: () => void
-  /** 尝试执行坐姿快捷动作。返回 false 时保留按键的默认行为。 */
-  readonly seatAction: (action: 'drink' | 'stand') => boolean
+  /** 尝试喝咖啡或起身。返回 false 时保留按键的默认行为。 */
+  readonly quickAction: (action: 'drink' | 'stand') => boolean
   /** 提示玩家鼠标只能在窗口内移动。 */
   readonly pointerLockFailed: () => void
 }
@@ -120,10 +120,10 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
         if (!handle.isPaused()) handle.inspectKettle()
         break
       case 'KeyF':
-        if (handle.seatAction('drink')) event.preventDefault()
+        if (handle.quickAction('drink')) event.preventDefault()
         break
       case 'Space':
-        if (!(element instanceof HTMLButtonElement) && handle.seatAction('stand')) event.preventDefault()
+        if (!(element instanceof HTMLButtonElement) && handle.quickAction('stand')) event.preventDefault()
         break
     }
   }, { signal })

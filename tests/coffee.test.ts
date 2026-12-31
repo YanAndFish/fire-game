@@ -5,7 +5,7 @@ import { createCoffeeTargets } from '../src/coffee/actions.ts'
 import { coffeeSuggestion } from '../src/coffee/game.ts'
 import { createCoffeeSound } from '../src/coffee/sound.ts'
 import { createAimPicker } from '../src/player/aim.ts'
-import { createSeating, seatedActions, SEAT_COLLIDER } from '../src/seating/seat.ts'
+import { createSeating, quickActions, SEAT_COLLIDER } from '../src/seating/seat.ts'
 import { createSimulation, dispatchAction, STEP_SECONDS } from '../src/simulation/index.ts'
 import plan from '../src/view/cabin.json' with { type: 'json' }
 import { hearthActions, type ActionSelection, type ActionTarget } from '../src/world/actions.ts'
@@ -60,7 +60,7 @@ test('坐下时可以操作完全打开的窗栓', () => {
   }
   const pick = createAimPicker(readColliders(plan.colliders))
   const seating = createSeating(testView(camera), [window], table)
-  seating.setSeated(true)
+  seating.setSeat('chair')
 
   const hinge = new Vector3(-2.75, 0.721, -2.947)
   window.position.set(1.10, 0.693, 0.138)
@@ -70,7 +70,7 @@ test('坐下时可以操作完全打开的窗栓', () => {
   assert.equal(pick(ray, seating.seatedTargets, SEAT_COLLIDER)?.id, window.id)
   assert.equal(pick(aim(camera.position, table.position), seating.seatedTargets, SEAT_COLLIDER)?.id, table.id)
 
-  seating.setSeated(false)
+  seating.setSeat(null)
   assert.ok(camera.position.equals(standing))
   assert.equal(camera.fov, 54)
 })
@@ -81,11 +81,11 @@ test('从椅子起身时回到入座前的位置并保持视线朝向', () => {
   camera.position.copy(standing)
   const targets = createCoffeeTargets()
   const seating = createSeating(testView(camera), [], named(targets, 'SideTable'))
-  seating.setSeated(true)
+  seating.setSeat('chair')
   assert.deepEqual(camera.position.toArray(), plan.cameras.seat.position)
   camera.lookAt(0.458, 0.55, -0.235)
   const direction = camera.getWorldDirection(new Vector3())
-  seating.setSeated(false)
+  seating.setSeat(null)
   assert.ok(camera.position.equals(standing))
   assert.ok(direction.distanceTo(camera.getWorldDirection(new Vector3())) < 1e-8)
 })
@@ -143,7 +143,7 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
     interact('CupRest')
     assert.equal(session.state.brew.cup, 'hand')
     interact('Seat')
-    assert.equal(session.state.seated, true)
+    assert.equal(session.state.seat, 'chair')
   }
 
   for (let i = 0; i < 2; i++) {
@@ -170,13 +170,13 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
   assert.equal(session.state.ticks, ticksBeforePause)
   wait(180)
   interact('SideTable')
-  press(seatedActions.drink)
+  press(quickActions.drink)
   assert.equal(session.state.brew.cup, 'hand')
   assert.equal(session.state.brew.pouredMl, 0)
   interact('SideTable')
   assert.equal(session.state.brew.cup, 'side-table')
   interact('SideTable')
-  press(seatedActions.stand)
+  press(quickActions.stand)
   interact('CupRest')
   assert.equal(session.state.brew.cup, 'empty')
 
@@ -186,7 +186,7 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
   prepare()
   wait(60)
   brew(false)
-  press(seatedActions.drink)
+  press(quickActions.drink)
   assert.equal(session.state.brew.pouredMl, 0)
 })
 
@@ -228,4 +228,23 @@ test('研磨松手后的循环音量降到零', () => {
   assert.ok(loop.get('grind')! > 0)
   sound.update(state, null, 1)
   assert.equal(loop.get('grind'), 0)
+})
+
+test('长椅的空位可以入座，起身后回到门边', () => {
+  const camera = new PerspectiveCamera()
+  const eye = new Vector3(-1.7, 1.53, 1.51)
+  camera.position.copy(eye)
+  const targets = createCoffeeTargets()
+  const pick = createAimPicker(readColliders(plan.colliders))
+  for (const x of [-2.31, -1.62, -1.02]) {
+    assert.equal(pick(aim(eye, new Vector3(x, .48, 2.44)), targets)?.id, 'Bench')
+  }
+  assert.equal(pick(aim(eye, new Vector3(-2.78, .48, 2.44)), targets), null)
+  const seating = createSeating(testView(camera), [], named(targets, 'SideTable'))
+  seating.setSeat('bench')
+  assert.ok(camera.position.y < eye.y && camera.position.z > 2.28)
+  camera.rotateY(.4)
+  const gaze = camera.quaternion.clone()
+  seating.setSeat(null)
+  assert.ok(camera.position.equals(eye) && camera.quaternion.equals(gaze))
 })

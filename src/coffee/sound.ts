@@ -27,17 +27,17 @@ export function createCoffeeSound(audio: CoffeeAudio) {
     onEvent(event: SimulationEvent) {
       if (event.type !== 'action') return
       const sound = ACTION_SOUND[event.action]
-      if (sound) audio.play(sound, sound === 'sip' ? 0.26 : 0.22)
+      if (sound) audio.play(sound, sound === 'beans' ? .18 : .28)
     },
     /** 用壶到玩家的距离衰减沸水声。接水声比手冲水流轻。 */
     update(state: SimulationState, flow: 'fill' | 'pour' | null, kettleDistance: number) {
       const { kettle, holding, stove } = state
       const onFire = kettle.location === 'stove' && stove.phase === 'lit' && kettle.waterMl > 0
       const nearBoil = onFire ? MathUtils.smoothstep(kettle.waterC, 87, 99) : 0
-      const distanceGain = 1 / (1 + 0.42 * kettleDistance ** 2)
-      audio.setLoop('boil', 0.25 * nearBoil * distanceGain)
-      audio.setLoop('grind', holding?.action === 'grind' ? 0.31 : 0)
-      audio.setLoop('pour', flow === 'pour' ? 0.24 : flow === 'fill' ? 0.15 : 0)
+      const distanceGain = 1 / (1 + .25 * kettleDistance)
+      audio.setLoop('boil', .40 * nearBoil * distanceGain)
+      audio.setLoop('grind', holding?.action === 'grind' ? .26 : 0)
+      audio.setLoop('pour', flow === 'pour' ? .39 : flow === 'fill' ? .33 : 0)
     },
     /** 离开场景时淡出手冲循环音。 */
     dispose() {

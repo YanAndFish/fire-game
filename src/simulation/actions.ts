@@ -258,16 +258,20 @@ const ACTIONS: ActionRules = {
   },
   sit: {
     label: '坐在窗边',
-    apply: (state) => ({ ...state, seated: true }),
+    apply: (state) => ({ ...state, seat: 'chair' }),
+  },
+  'sit-bench': {
+    label: '坐在长椅上',
+    apply: (state) => ({ ...state, seat: 'bench' }),
   },
   stand: {
     label: '起身',
     posture: 'seated',
-    apply: (state) => ({ ...state, seated: false }),
+    apply: (state) => ({ ...state, seat: null }),
   },
   drink: {
     label: '喝完咖啡',
-    posture: 'seated',
+    posture: 'either',
     hand: 'cup',
     blocked: ({ brew }) => brew.pouredMl === 0 ? '杯子已经空了' : undefined,
     apply: (state) => ({ ...state, brew: { ...emptyBrew(), cup: 'hand' } }),
@@ -293,10 +297,10 @@ export function getActionHint(state: SimulationState, action: CabinAction): Acti
   let blocked
   if (state.paused) {
     blocked = '先回到游戏'
-  } else if (state.seated && !rule.posture) {
-    blocked = action === 'sit' ? '已经坐下了' : '先起身'
-  } else if (!state.seated && rule.posture === 'seated') {
-    blocked = action === 'stand' ? '已经站起来了' : '先在窗边坐下'
+  } else if (state.seat && !rule.posture) {
+    blocked = action === 'sit' || action === 'sit-bench' ? '已经坐下了' : '先起身'
+  } else if (!state.seat && rule.posture === 'seated') {
+    blocked = '已经站起来了'
   } else if (rule.hand === 'empty' && item) {
     blocked = '先放下手中的物品'
   } else if (rule.hand && rule.hand !== 'empty' && rule.hand !== item) {

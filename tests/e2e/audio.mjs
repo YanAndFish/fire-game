@@ -5,6 +5,7 @@ export async function observeAudio(page) {
     const buffers = new WeakMap()
     const files = []
     const starts = []
+    let musicGain
     let analyser
     const arrayBuffer = Response.prototype.arrayBuffer
     Response.prototype.arrayBuffer = async function () {
@@ -30,6 +31,9 @@ export async function observeAudio(page) {
 
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (...args) {
+      if (this instanceof AudioBufferSourceNode && buffers.get(this.buffer) === 'night.mp3') {
+        musicGain = args[0].gain
+      }
       if (!analyser && args[0] === this.context.destination) {
         analyser = this.context.createAnalyser()
         connect.call(this, analyser)
@@ -45,6 +49,7 @@ export async function observeAudio(page) {
         files,
         starts,
         state: analyser.context.state,
+        musicGain: musicGain?.value,
         amplitude: Math.sqrt(samples.reduce((sum, sample) => sum + sample ** 2, 0) / samples.length),
       }
     }

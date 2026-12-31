@@ -1,10 +1,10 @@
 import { Raycaster, Vector2 } from 'three'
-import { createCabinAudio } from '../effects/audio.ts'
+import { createCabinAudio, hearthGain } from '../effects/audio.ts'
 import { createHearthEffects } from '../effects/hearth.ts'
 import { createAimPicker } from '../player/aim.ts'
 import { createPlayerCamera } from '../player/camera.ts'
 import { createPlayerControls, type PointerPoint } from '../player/controls.ts'
-import { seatedActions } from '../seating/seat.ts'
+import { quickActions } from '../seating/seat.ts'
 import { getActionHint, getCabinFeedback, type SimulationEvent, type SimulationState } from '../simulation/index.ts'
 import plan from '../view/cabin.json'
 import type { CabinView } from '../view/cabin.ts'
@@ -64,6 +64,7 @@ export function startCabinGame(
   const pick = createAimPicker(colliders)
   let pendingTap: ActionSelection | null = null
   let screen: CabinScreen = 'entry'
+  let musicEnabled = true
   let inspecting = false
   let helpFromGame = false
   let last = performance.now()
@@ -149,12 +150,11 @@ export function startCabinGame(
     else show('paused')
   }
 
-  /** 坐姿快捷键和按钮共用与场景操作相同的模拟入口。 */
-  function seatAction(action: keyof typeof seatedActions) {
-    const { seated, paused, brew } = session.state
-    if (inspecting || !seated || paused || (action === 'drink' && (brew.cup !== 'hand' || !brew.pouredMl))) return false
+  /** 快捷键和屏幕按钮使用相同的动作规则。 */
+  function quickAction(action: keyof typeof quickActions) {
+    if (inspecting || !getActionHint(session.state, action).enabled) return false
     audio.unlock()
-    session.press(seatedActions[action], 'button')
+    session.press(quickActions[action], 'button')
     return true
   }
 
@@ -203,7 +203,7 @@ export function startCabinGame(
     gesture: audio.unlock,
     toggleHelp,
     toggleMute: () => hud.setMute(audio.toggleMute()),
-    seatAction,
+    quickAction,
     inspectKettle,
     pointerLockFailed: () => hud.notify('鼠标受窗口边缘限制，也可用方向键环顾'),
   })
@@ -214,6 +214,10 @@ export function startCabinGame(
     audio.unlock()
     hud.setMute(audio.toggleMute())
   })
+  hud.music.addEventListener('click', () => {
+    musicEnabled = !musicEnabled
+    hud.setMusic(musicEnabled)
+  })
   hud.pause.addEventListener('click', pause)
   hud.resume.addEventListener('click', play)
   hud.lowQuality.addEventListener('click', () => {
@@ -222,8 +226,8 @@ export function startCabinGame(
     hud.setQuality(enabled)
   })
   hud.inspect.addEventListener('click', inspectKettle)
-  hud.drink.addEventListener('click', () => seatAction('drink'))
-  hud.stand.addEventListener('click', () => seatAction('stand'))
+  hud.drink.addEventListener('click', () => quickAction('drink'))
+  hud.stand.addEventListener('click', () => quickAction('stand'))
 
   hearth.update()
   extension?.update?.(session.state, 0)
@@ -236,7 +240,7 @@ export function startCabinGame(
     if (!session.state.paused) {
       player.inspect(inspecting, delta)
       player.look(controls.lookX * delta * 490, controls.lookY * delta * 380)
-      if (!session.state.seated) audio.step(player.move(controls.sideways, controls.forward, delta))
+      if (!session.state.seat) audio.step(player.move(controls.sideways, controls.forward, delta))
       const center = inspecting ? null : aim(null)
       const centerSelection = select(center)
       const point = inspecting ? null : controls.pointerPoint
@@ -258,7 +262,7 @@ export function startCabinGame(
         hint = { enabled: false, mode: 'press', message }
       }
       hud.update(state.roomC, feedback, hint, !!centerSelection, performance.now())
-      hud.setSeated(state.seated, state.brew.cup === 'hand' && state.brew.pouredMl > 0)
+      hud.setSeated(!!state.seat, state.brew.cup === 'hand' && state.brew.pouredMl > 0)
 
       const fireStrength = effects.update(state, feedback, delta)
       view.setFire(fireStrength, feedback.draftStrength)
@@ -273,9 +277,9 @@ export function startCabinGame(
       const fireDistance = view.camera.position.distanceTo(fireSource)
       const windowDistance = view.camera.position.distanceTo(windowSource)
       const cold = feedback.comfort === 'cold' ? 0.022 : 0
-      audio.setLoop('wind', 0.032 + cold + 0.37 * feedback.draftStrength / (1 + windowDistance * 0.18))
-      const hearthVolume = feedback.comfort === 'hot' ? 0.56 : 0.42
-      audio.setLoop('hearth', fireStrength * hearthVolume / (1 + fireDistance * 0.64))
+      audio.setLoop('wind', .06 + cold + .26 * feedback.draftStrength / (1 + windowDistance * .18))
+      audio.setLoop('hearth', hearthGain(fireStrength, fireDistance))
+      audio.setLoop('night', musicEnabled ? .31 : 0)
     }
     view.render()
   })

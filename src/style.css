@@ -214,7 +214,7 @@ progress::-moz-progress-bar { background: var(--gold) }
 #seat-actions { display: flex; justify-content: center; gap: 2em }
 #seat-actions button { pointer-events: none }
 #inspect { width: auto; white-space: nowrap }
-#inspect:not([hidden]) ~ #intro, .seated #intro, .feedback:has(> :not([hidden])) ~ #intro { display: none }
+#inspect:not([hidden]) ~ #intro, #seat-actions:not([hidden]) ~ #intro, .feedback:has(> :not([hidden])) ~ #intro { display: none }
 
 /* 暂停菜单从左边展开。键盘和鼠标共用菱形标记。 */
 #paused {
@@ -346,6 +346,12 @@ dd { color: #f2d3a1; text-align: right }
   .seated #playing .movement { display: none !important }
   .feedback { bottom: calc(110px + 4%) }
   .seated .feedback { bottom: 92px }
+  #hud:not(.seated) #seat-actions {
+    left: auto;
+    right: max(var(--edge), env(safe-area-inset-right));
+    width: auto;
+    transform: none;
+  }
   #inspect { bottom: auto; top: max(15%, 62px) }
   #inspect, #seat-actions button { border-block: 1px solid #f1d5a280; padding: 0 .7em }
 }

@@ -7,7 +7,7 @@ import plan from '../../src/view/cabin.json' with { type: 'json' }
 import { observeAudio } from './audio.mjs'
 
 const expectedSounds = [
-  'beans', 'boil', 'chop', 'cup', 'grind', 'handle', 'hearth', 'match',
+  'beans', 'boil', 'chop', 'cup', 'grind', 'handle', 'hearth', 'match', 'night',
   'pour', 'sip', 'step', 'step2', 'wind', 'wood',
 ].map(name => name + '.mp3').sort()
 
@@ -102,6 +102,19 @@ function createPlayer(page) {
     }
   }
 
+  /** 往门边退一步，在步子中间喝咖啡。 */
+  async function drinkWhileWalking() {
+    await look(0, 0)
+    await page.keyboard.down('KeyS')
+    try {
+      await tick(.15)
+      await hold('KeyF', .20)
+      z += 1.72 * .35
+    } finally {
+      await page.keyboard.up('KeyS')
+    }
+  }
+
   async function aim([targetX, targetY, targetZ]) {
     const distance = Math.hypot(targetX - x, targetZ - z)
     await look(Math.atan2(x - targetX, z - targetZ), Math.atan2(targetY - y, distance))
@@ -133,7 +146,7 @@ function createPlayer(page) {
     z = standingPosition.z
   }
 
-  return { tick, hold, look, walk, aim, interact, useSeatCamera, restoreStandingPosition }
+  return { tick, hold, look, walk, aim, drinkWhileWalking, interact, useSeatCamera, restoreStandingPosition }
 }
 
 /** 浏览器异步通知鼠标锁定变化。回放手动推进游戏帧，等待锁定时用定时器轮询。 */
@@ -183,6 +196,23 @@ async function checkMouse(page, player, screenshot) {
   assert.match(await action.innerText(), /劈柴/)
 }
 
+/** 在一个交互过程中统计 WebGL 首次链接的程序数。 */
+async function countProgramLinks(page) {
+  await page.evaluate(() => {
+    const gl = document.querySelector('#cabin').getContext('webgl2')
+    const link = gl.linkProgram
+    let count = 0
+    gl.linkProgram = function (program) {
+      count++
+      link.call(this, program)
+    }
+    window.finishLinkCount = () => {
+      gl.linkProgram = link
+      return count
+    }
+  })
+}
+
 /** 从入口生火，并在同一局冲两杯咖啡。第一杯坐下后可以开关窗。 */
 async function brewAndSit(page, player, screenshot) {
   const { tick, hold, look, walk, interact, useSeatCamera, restoreStandingPosition } = player
@@ -207,22 +237,9 @@ async function brewAndSit(page, player, screenshot) {
     await interact('StoveInteraction', '放进炉膛', 0.55)
   }
   await interact('StoveInteraction', '引火物', 0.35)
-  // 单独统计划火柴到火苗出现之间的程序链接，排除加载模型和靠近炉子时的开销。
-  await page.evaluate(() => {
-    const gl = document.querySelector('#cabin').getContext('webgl2')
-    const link = gl.linkProgram
-    let count = 0
-    gl.linkProgram = function (program) {
-      count++
-      link.call(this, program)
-    }
-    window.finishIgnition = () => {
-      gl.linkProgram = link
-      return count
-    }
-  })
+  await countProgramLinks(page)
   await interact('StoveInteraction', '划火柴', 1.7)
-  assert.equal(await page.evaluate(() => window.finishIgnition()), 0, '首次点火应复用已加载的着色程序')
+  assert.equal(await page.evaluate(() => window.finishLinkCount()), 0, '首次点火应复用已加载的着色程序')
   await screenshot('fire')
 
   for (const cup of [1, 2]) {
@@ -273,12 +290,20 @@ async function brewAndSit(page, player, screenshot) {
     const [cupX, cupY, cupZ] = plan.anchors.CupRest
     await interact('CupRest', '拿起咖啡', 0.85, [cupX + 0.065, cupY + 0.060, cupZ])
 
-    await walk(counter, [-0.38, -1.04])
-    await interact('Seat', '坐在窗边', 2)
-    assert.ok(await page.locator('#drink').isVisible(), `第 ${cup} 杯入座后可以喝咖啡`)
-    useSeatCamera()
-
-    if (cup === 1) {
+    assert.ok(await page.locator('#drink').isVisible(), '站着拿起咖啡就能喝')
+    assert.ok(!await page.locator('#stand').isVisible())
+    if (cup === 2) {
+      await walk([-1.78, .99])
+      await player.drinkWhileWalking()
+      await tick(1)
+      assert.ok(!await page.locator('#drink').isVisible(), '走动中喝完后收起饮用按钮')
+      await interact('Bench', '坐在长椅上', 1.2, [-1.48, .48, 2.5])
+      await screenshot('bench')
+    } else {
+      await walk(counter, [-0.38, -1.04])
+      await interact('Seat', '坐在窗边', 2)
+      assert.ok(await page.locator('#drink').isVisible(), '入座后可以喝咖啡')
+      useSeatCamera()
       await screenshot('seat')
       await interact('SideTable', '把杯子放在边桌', 0.6)
       await screenshot('side-table-detail')
@@ -292,20 +317,23 @@ async function brewAndSit(page, player, screenshot) {
         1.414,
         -2.947 - 1.1 * Math.sin(angle) + 0.138 * Math.cos(angle),
       ]
-      await interact('WindowInteraction', '开窗', 1.18)
+      const pane = [-2.38, 1.74, -2.92]
+      await player.aim(pane)
+      await countProgramLinks(page)
+      await interact('WindowInteraction', '开窗', 4.5, pane)
+      assert.equal(await page.evaluate(() => window.finishLinkCount()), 0, '首次开窗和落雪复用已加载的着色程序')
+      await screenshot('snow')
       await interact('WindowInteraction', '关窗', 0.95, openHandle)
+      await interact('WindowInteraction', '开窗', 1, [-1.73, .94, -2.92])
+      await interact('WindowInteraction', '关窗', 1, pane)
       await look(-0.37, -0.13)
       await tick(0.5)
       await screenshot('coast')
       await tick(180)
       await finishFrames(page)
       assert.ok(await page.locator('#drink').isVisible(), '坐满三分钟后还能喝咖啡')
-    }
-
-    await hold('KeyF', 1.2)
-    assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
-    assert.ok(await page.locator('#stand').isVisible(), '喝完后可以起身')
-    if (cup === 1) {
+      await hold('KeyF', 1.2)
+      assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
       await tick(1)
       await screenshot('empty-cup')
       await interact('SideTable', '把杯子放在边桌', .9)
@@ -313,6 +341,7 @@ async function brewAndSit(page, player, screenshot) {
       assert.ok(!await page.locator('#drink').isVisible(), '从边桌取回空杯后不能再喝')
     }
 
+    assert.ok(await page.locator('#stand').isVisible(), '两处座位都可起身')
     await page.keyboard.press('KeyH')
     await quality.click()
     assert.equal(await quality.getAttribute('aria-pressed'), 'true')
@@ -326,7 +355,7 @@ async function brewAndSit(page, player, screenshot) {
     assert.equal(await help.getAttribute('aria-expanded'), 'false', '收起帮助后按空格不会重新打开帮助')
     assert.equal(await quality.getAttribute('aria-pressed'), 'false', '收起帮助后按空格不会切换画质')
     assert.ok(!await page.locator('#stand').isVisible(), '收起帮助后按空格起身')
-    restoreStandingPosition()
+    if (cup === 1) restoreStandingPosition()
     console.log(`第 ${cup} 杯已经喝完并起身`)
   }
 }
@@ -376,11 +405,23 @@ async function checkAudio(page, tick) {
   await page.keyboard.press('Escape')
   assert.ok(await page.locator('#paused').isVisible(), '按 Esc 会显示暂停画面')
   await page.waitForFunction(() => window.readTestAudio().state === 'suspended', undefined, { polling: 50 })
+  const music = page.locator('#music')
+  await music.click()
+  assert.equal(await music.getAttribute('aria-pressed'), 'false')
   const temperature = await page.locator('#degrees').innerText()
   await tick(5)
   assert.equal(await page.locator('#degrees').innerText(), temperature, '暂停时室温不变')
   await page.keyboard.press('Escape')
   assert.ok(!await page.locator('#paused').isVisible(), '再按 Esc 会回到木屋')
+  await tick(.2)
+  await page.waitForFunction(() => window.readTestAudio().musicGain < .005, undefined, { polling: 50 })
+  assert.ok(await page.evaluate(() => window.readTestAudio().amplitude > .00001), '关闭配乐后能听到环境音')
+  await page.keyboard.press('Escape')
+  await music.click()
+  await page.keyboard.press('Escape')
+  await tick(.2)
+  await page.waitForFunction(() => window.readTestAudio().musicGain > .15, undefined, { polling: 50 })
+  assert.equal(await page.evaluate(() => window.readTestAudio().starts.filter(name => name === 'night.mp3').length), 1)
   await page.waitForFunction(() => window.readTestAudio().state === 'running', undefined, { polling: 50 })
 }
 
@@ -444,7 +485,20 @@ async function checkNarrow(browser, url, output) {
         await page.mouse.up()
         await player.tick(0.12)
         assert.ok(!await page.locator('#action-progress').isVisible())
+        await player.walk([0, 1.46])
       }
+      // 劈完柴会永久收起入门提示，提前入座才能检查两行提示是否重叠。
+      await player.aim([-1.32, .48, 2.46])
+      if (hasTouch) await page.touchscreen.tap(195, 390)
+      else await page.keyboard.press('KeyE')
+      await player.tick(.2)
+      assert.ok(await page.locator('#stand').isVisible(), '坐在长椅上显示起身操作')
+      assert.ok(!await page.locator('#intro').isVisible(), '入门提示让出起身操作的位置')
+      if (hasTouch) await page.locator('#stand').tap()
+      else await page.keyboard.press('Space')
+      await player.tick(.2)
+      assert.ok(!await page.locator('#stand').isVisible())
+      if (hasTouch) assert.ok(await page.locator('[data-direction="KeyW"]').isVisible())
     } finally {
       await page.close()
     }
@@ -512,7 +566,7 @@ async function run() {
       await checkAudio(page, player.tick)
       await checkNarrow(browser, url, output)
       assert.deepEqual(errors, [])
-      console.log('同一局完成两杯手冲。已检查鼠标环顾、暂停菜单、画质切换、14 种音效和模拟触屏。')
+      console.log('同一局完成两杯手冲。已检查鼠标环顾、暂停菜单、画质切换、14 种音效、背景音乐和模拟触屏。')
     } catch (error) {
       if (errors.length) console.error(errors)
       await screenshot('failed').catch(() => {})

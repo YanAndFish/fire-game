@@ -512,9 +512,17 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   renderer.setScissor(0, 0, 1, 1)
   renderer.setScissorTest(true)
   try {
+    // 窗扇打开时玻璃会切换材质，让这套材质和室内雪一起参与预热。
+    sash.rotation.y = .01
+    indoors.warmup(() => {
+      reflectWindow(camera, false)
+      renderer.render(scene, camera)
+    })
+    sash.rotation.y = 0
     reflectWindow(camera, false)
     renderer.render(scene, camera)
   } finally {
+    sash.rotation.y = 0
     renderer.setScissorTest(false)
     firebox.sheets.visible = false
     for (const fuel of fuels) fuel.visible = true

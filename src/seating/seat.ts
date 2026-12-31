@@ -1,9 +1,10 @@
 import { Quaternion, Vector3 } from 'three'
+import type { SimulationState } from '../simulation/index.ts'
 import type { CabinView } from '../view/cabin.ts'
 import type { ActionSelection, ActionTarget } from '../world/actions.ts'
 
-/** 坐下后可随时触发的动作，不需要移动准星。 */
-export const seatedActions = {
+/** 从按键或屏幕按钮触发的动作。 */
+export const quickActions = {
   drink: { target: 'HeldCup', action: 'drink' },
   stand: { target: 'Seat', action: 'stand' },
 } satisfies Record<string, ActionSelection>
@@ -19,7 +20,7 @@ export function createSeating(
 ) {
   const standingPosition = new Vector3()
   const gaze = new Quaternion()
-  let seated = false
+  let current: SimulationState['seat'] = null
   const seatedTargets = [
     sideTable,
     // 窗栓会随窗扇向外移动，坐下后可从椅子上瞄准窗栓或窗框。
@@ -28,13 +29,17 @@ export function createSeating(
 
   return {
     seatedTargets,
-    /** 入座时看向海湾。起身时回到入座前的位置，保留转头后的朝向。 */
-    setSeated(next: boolean) {
-      if (next === seated) return
-      seated = next
-      if (next) {
-        standingPosition.copy(camera.position)
+    /** 起身时回到入座前的位置，保留转头后的朝向。 */
+    setSeat(next: SimulationState['seat']) {
+      if (next === current) return
+      if (!current) standingPosition.copy(camera.position)
+      current = next
+      if (next === 'chair') {
         frame('seat')
+      } else if (next === 'bench') {
+        // 靠墙的一端放了毯子，从旁边的空位看向海湾。
+        camera.position.set(-2.04, 1.09, 2.48)
+        camera.lookAt(-.45, 1.34, -2.6)
       } else {
         gaze.copy(camera.quaternion)
         frame('entry')
