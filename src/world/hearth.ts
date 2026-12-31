@@ -37,12 +37,13 @@ export function createHearthTargets({ model }: Pick<CabinView, 'model'>) {
     ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0.23, 'FrontWall'),
     isObscured,
   }
-  // 窗扇转到室外时，玩家也能从屋里对准窗洞关窗。选取范围止于左右立柱。
+  // 用窗洞朝向屋内的一面选取，斜看时准星落在旁边的立柱上就不会选中。
+  const frameFace = -2.8955
   const frame: ActionTarget = {
     ...actionTarget('WindowInteraction', hearthActions.WindowInteraction, 0, 'FrontWall'),
     id: 'OpenWindowFrame',
-    position: new Vector3(-2.146, 1.351, -2.9),
-    bounds: new Box3(new Vector3(-2.75, .721, -2.947), new Vector3(-1.542, 1.981, -2.89)),
+    position: new Vector3(-2.146, 1.351, frameFace),
+    bounds: new Box3(new Vector3(-2.75, .721, frameFace), new Vector3(-1.542, 1.981, frameFace)),
     reach: 2.1,
   }
   const front = new Vector3(0, 0, 1).transformDirection(stove.matrixWorld)

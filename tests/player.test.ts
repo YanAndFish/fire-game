@@ -223,5 +223,7 @@ test('开关窗可瞄准窗格的四角，射线错开窗框时选不中', () =>
     }
     assert.equal(pick(lookAt(eye, new Vector3(-1.09, 1.38, -2.9)), windows), null)
     assert.equal(pick(lookAt(eye, new Vector3(-2.18, 2.18, -2.9)), windows), null)
+    const side = new Vector3(-.65, 1.53, -2.55)
+    assert.equal(pick(lookAt(side, new Vector3(-1.55, .84, -2.92)), windows), null)
   }
 })

@@ -485,7 +485,20 @@ async function checkNarrow(browser, url, output) {
         await page.mouse.up()
         await player.tick(0.12)
         assert.ok(!await page.locator('#action-progress').isVisible())
+        await player.walk([0, 1.46])
       }
+      // 劈完柴会永久收起入门提示，提前入座才能检查两行提示是否重叠。
+      await player.aim([-1.32, .48, 2.46])
+      if (hasTouch) await page.touchscreen.tap(195, 390)
+      else await page.keyboard.press('KeyE')
+      await player.tick(.2)
+      assert.ok(await page.locator('#stand').isVisible(), '坐在长椅上显示起身操作')
+      assert.ok(!await page.locator('#intro').isVisible(), '入门提示让出起身操作的位置')
+      if (hasTouch) await page.locator('#stand').tap()
+      else await page.keyboard.press('Space')
+      await player.tick(.2)
+      assert.ok(!await page.locator('#stand').isVisible())
+      if (hasTouch) assert.ok(await page.locator('[data-direction="KeyW"]').isVisible())
     } finally {
       await page.close()
     }
