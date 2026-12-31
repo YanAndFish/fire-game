@@ -16,9 +16,9 @@ export type HoldAction = 'chop' | 'grind' | 'pour'
 /** 供场景锚点使用的动作名称。 */
 export type CabinAction = HoldAction | 'take-wood' | 'return-wood' | 'add-wood'
   | 'take-tinder' | 'take-matches' | 'add-tinder' | 'ignite' | 'toggle-window'
-  | 'fill-kettle' | 'set-kettle-on-stove' | 'take-kettle-from-stove'
+  | 'fill-kettle' | 'empty-kettle' | 'set-kettle-on-stove' | 'take-kettle-from-stove'
   | 'set-kettle-down' | 'take-kettle-from-rest' | 'take-beans' | 'add-filter'
-  | 'add-grounds' | 'bloom' | 'take-cup' | 'set-cup-down' | 'take-cup-from-table'
+  | 'add-grounds' | 'bloom' | 'take-cup' | 'set-cup-down' | 'take-cup-from-table' | 'return-cup'
   | 'sit' | 'stand' | 'drink'
 
 /** 炉膛中的引火状态和剩余燃料。 */
@@ -63,7 +63,7 @@ export interface BrewState {
   readonly pouredMl: number
   /** 闷蒸还需等待的步数，未开始或已完成时为 0。 */
   readonly bloomTicksLeft: number
-  /** 咖啡未冲完时为 empty，冲完后记录杯子的位置。 */
+  /** empty 和 dripper 分别表示手冲台上待冲和冲好的杯子。拿走后用 pouredMl 判断是否喝完。 */
   readonly cup: 'empty' | 'dripper' | 'hand' | 'side-table'
 }
 

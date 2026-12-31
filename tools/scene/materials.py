@@ -53,6 +53,9 @@ def maps(cache):
     wood = np.array(image.pixels[:]).reshape(image.size[1],image.size[0],4)[:,:,:3]**2.2
     timber = wood * (wood[:,:,:1]*1.32)**1.8
     save("timber", timber)
+    # 只抬高墙板深色木节的反射率，保留浅木纤维的明暗变化。
+    lift = np.clip((.54-timber[...,0])/.54,0,1)**2
+    save("wall-pine", timber+lift[...,None]*[.32,.129,.048])
     image.scale(896,448)
     grain = np.array(image.pixels[:]).reshape(448,896,4)[:,:,1]
     bpy.data.images.remove(image)
@@ -128,7 +131,7 @@ def materials(cache):
         """贴图与直接配色二选一。glow 给灯罩及天空提供亮度。"""
         mat = bpy.data.materials.new(name)
         mat.use_nodes = True
-        mat.use_backface_culling = name not in ("Paper","Sky","Flames","Glass","StoveGlass","WindowGlass","Sea","Wool","Linen","Ice","Fir","Steel")
+        mat.use_backface_culling = name not in ("Paper","Sky","Flames","Glass","StoveGlass","WindowGlass","Sea","Wool","Linen","Flax","Ice","Fir","Steel")
         tree = mat.node_tree
         p = tree.nodes.get("Principled BSDF")
         p.inputs["Base Color"].default_value = (*linear(color),1)
@@ -153,7 +156,7 @@ def materials(cache):
         if name in ("Pine", "Cladding", "Floorboards", "Footpath", "Worktop"):
             tree.links.new(picture(cache/(name+".png"),True).outputs["Color"],p.inputs["Roughness"])
         if name in ("Brass","Iron","Pewter","Steel","Enamel","Stoneware","Clay","Leather",
-                    "Wool","Rug","Slate","Linen","Twill","Selvedge"):
+                    "Wool","Rug","Slate","Linen","Flax","Twill","Selvedge"):
             prefix = {"Brass":"brass","Selvedge":"Twill"}.get(name,name)
             normal = normal or prefix+"-normal"
             finish = picture(cache/(prefix+"-finish.png"), True)
@@ -179,13 +182,16 @@ def materials(cache):
         if isinstance(alpha,float):
             p.inputs["Alpha"].default_value = alpha
 
-    for name in ("Pine", "Cladding", "Floorboards"):
+    material("Cladding", texture="wall-pine.jpg", normal="grain")
+    for name in ("Pine", "Floorboards"):
         material(name, texture="timber.jpg", normal="grain")
     for name in ("Footpath", "Worktop"):
         material(name, texture=name+".jpg", normal="grain")
     material("Rug", texture="rug.jpg")
     material("Wool", texture="fleece.jpg")
     material("Linen")
+    material("Flax", texture="flax.jpg")
+    material("Coffee", rough=.085)
     material("Bark", rough=.9, texture="bark.jpg", normal="bark-grooves")
     material("Slate",texture="slate.jpg")
     material("Leather","6f4027",rough=.56)

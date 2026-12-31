@@ -2,7 +2,7 @@
 
 import math
 from fittings import pull, wall_lantern
-from mesh import Part, PLAN, rng, TAU
+from mesh import Part, PLAN, rng, TAU, linear
 from timber import trunk
 from thermometer import thermometer
 from random import Random
@@ -94,19 +94,76 @@ def room():
         sash.rod((1.166,y,.054),(1.166,y,.057),.0045,"Brass",n=16)
     pull(sash,(1.166,.693,.054),.147,.0105)
     sash.finish()
+    window_curtain()
+
+
+def window_curtain():
+    """在铜杆下悬挂褶帘。帘身向绑带收拢，下摆随褶深略有高低。"""
     curtain = Part("Curtain",(-2.877,2.135,-2.745))
-    verts, uv, faces = [], [], []
-    for j in range(33):
-        for i in range(83):
-            a, b = i/82, j/32
-            t = a*TAU*5+.23*math.sin(a*18+b*4)
-            width = .365-.215*math.exp(-((b-.63)*5)**2)
-            verts.append((width*a-.13,-1.75*b+.024*b*math.cos(t),.047*math.cos(t+b*.8)))
-            uv.append((a*1.7,b*3))
+    curtain.rod((-.20,.033,.022),(.395,.033,.022),.011,"Brass",.76,n=20)
+    for x in (-.192,.387):
+        curtain.rod((x,.033,-.211),(x,.033,.022),.008,"Iron",n=12)
+        curtain.rod((x,.033,-.211),(x,.033,-.192),.027,"Brass",.74,n=24)
+    for i in range(7):
+        x = -.152+i*.079
+        ring = [(x,.029+.035*math.cos(t*TAU/24),.022+.035*math.sin(t*TAU/24))
+                for t in range(25)]
+        curtain.tube(ring,.0038,"Brass",.85,n=8)
+
+    verts, uv, faces, colors = [], [], [], []
+    cols = 120
+    # 在卷边和织带处增加横向分段，让近处能看清窄色线与缝边。
+    rows = sorted({j/64 for j in range(65)} | {.004,.021,.024,.933,.936,.942,.958,.965,.968,.992,.997})
+    for j,b in enumerate(rows):
+        gather = math.exp(-((b-.61)*5.5)**2)
+        width = .474-.312*gather+.045*b**3
+        for i in range(cols+1):
+            a = i/cols
+            phase = a*TAU*6
+            # 每道褶的宽窄和扭转各有差别。吊环下方的布自然下垂。
+            relax = min(1,b*6)
+            fold = phase+relax*(.69*math.sin(16*a+4*b)+.45*math.cos(9*a-6*b))
+            fold += .28*math.sin(phase+8*b)+relax*.24*math.cos(a*24+b*15)
+            depth = (.037-.014*gather+.011*math.sin(11*a+b*5))*min(1,.52+10*b)
+            edge = min(a,1-a,b*2,(1-b)*2)
+            hem = .0028*math.exp(-(edge/.009)**2)
+            x = .085-.103*gather+width*(a-.5)+b*.009*math.sin(5*b+13*a)
+            y = -1.746*b-.009*(1-math.cos(phase))*(1-b)**6
+            y += (.015*math.sin(fold+.6)+.018*math.cos(10*a+1.6))*b**3
+            z = depth*math.cos(fold)+.014*math.sin(14*b+4*a)+.028*math.sin(6*b)**2+hem
+            z += .005*math.sin(phase*2+4*b)+.018*b*math.sin(a*9+4*b)
+            z += .008*math.cos(6*a+39*b+4*math.sin(4*a+2*b))*math.exp(-((b-.47)*7)**2)
+            verts.append((x,y,z))
+            uv.append((a*6.2,b*14.5))
+            tint = "eed5ad"
+            if .942<=b<=.958 or .021<=b<=.024:
+                tint = "6c7776"
+            elif .933<=b<=.936 or .965<=b<=.968 or edge<.004:
+                tint = "ad7044"
+            shade = (.83+.16*math.cos(fold))*(1-.22*gather)
+            colors.append(tuple(v*shade for v in linear(tint)))
             k = len(verts)-1
             if i and j:
-                faces.append((k-84,k-1,k,k-83))
-    curtain.batch("Linen").add(verts,faces,"bf9074",uv)
+                faces.append((k-cols-2,k-1,k,k-cols-1))
+    curtain.batch("Flax").add(verts,faces,colors,uv)
+    # 椭圆织带绕过收拢的褶子，沿边压两道细绳。
+    for i in range(9):
+        path = [(-.015+.111*math.cos(a*TAU/48),-1.093+.007*i+.008*math.cos(a*TAU/48),
+                 .015+.071*math.sin(a*TAU/48)) for a in range(49)]
+        curtain.tube(path,.0047,"Linen","c39a68" if i in (0,8) else "776557",n=8)
+    # 绑带左侧垂下两根打结的抽绳，末端露出一小束棉线。
+    for side in (-1,1):
+        end = (-.067+side*.019,-1.202+side*.018,.113)
+        curtain.tube([(-.065,-1.057,.073),(-.062,-1.073,.101),
+                      (-.059+side*.009,-1.124,.113),end],.004,"Linen","bc8a51",n=10)
+        x,y,z = end
+        curtain.lathe(end,[(.011,-.012),(.013,-.007),(.013,.002),(.009,.008),(.004,.01)],
+                      "Brass",.74,n=16)
+        for j in range(17):
+            a = j*TAU/17
+            path = [(x+r*math.cos(a)+h*.09*side,y-h,z+r*math.sin(a))
+                    for h,r in ((.009,.007),(.019,.009),(.051+.006*math.cos(j*7),.017))]
+            curtain.tube(path,.0032,"Linen","bd9367" if j%3 else "dbb88a",n=5)
     curtain.finish()
 
 

@@ -110,7 +110,7 @@ test('闷蒸时吹熄炉火后，可用剩柴重新烧水冲完咖啡', () => {
   const finished = play(primed, 'toggle-window', 'ignite', 8, 'take-kettle-from-stove', 'pour', 10.5,
     'set-kettle-down', 'take-cup', 'sit', 'drink')
   assert.equal(finished.seated, true)
-  assert.equal(finished.brew.cup, 'empty')
+  assert.equal(finished.brew.cup, 'hand')
   assert.equal(finished.stove.logs, 1)
 })
 
@@ -168,10 +168,10 @@ test('咖啡喝完后可以重新取料冲第二杯', () => {
   const seated = play(brewed, 'set-kettle-down', 'take-cup', 'sit', 'set-cup-down', 180)
   assert.equal(seated.stove.phase, 'lit')
   assert.equal(getCabinFeedback(seated).comfort, 'comfortable')
-  const second = play(seated, 'take-cup-from-table', 'drink', 'stand', 'take-kettle-from-rest',
+  const second = play(seated, 'take-cup-from-table', 'drink', 'stand', 'return-cup', 'take-kettle-from-rest',
     'fill-kettle', 'set-kettle-on-stove', 'add-filter', 'take-beans', 'grind', 6, 'add-grounds', 50,
     'take-kettle-from-stove', 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup', 'sit', 'drink')
-  assert.equal(second.brew.cup, 'empty')
+  assert.equal(second.brew.cup, 'hand')
   assert.equal(second.brew.pouredMl, 0)
   assert.equal(second.seated, true)
 })
@@ -181,6 +181,48 @@ test('相同命令和等待时间得到相同状态与事件', () => {
   const commands = ['bloom', 12, 'pour', 2, 'cancel', 3, 'pour', 8.5, 'set-kettle-down', 'take-cup', 'sit', 'drink'] as const
   const first = replay(start, ...commands)
   assert.deepEqual(first, replay(start, ...commands))
-  assert.equal(first.state.brew.cup, 'empty')
+  assert.equal(first.state.brew.cup, 'hand')
   assert.equal(start.brew.pouredMl, 0)
+})
+
+test('给剩余热水补满冷水后需要重新烧开', () => {
+  const start = play(prepare(light(2)), 'bloom')
+  const filled = play(start, 'fill-kettle')
+  assert.equal(filled.kettle.waterMl, 250)
+  assert.equal(filled.kettle.waterC, (210 * start.kettle.waterC + 40 * 12) / 250)
+  assert.equal(filled.kettle.hasBoiled, false)
+  assert.equal(getActionHint(filled, 'fill-kettle').enabled, false)
+  assert.equal(getActionHint(play(filled, 12), 'pour').message, '先把水烧开')
+  const finished = play(filled, 'set-kettle-on-stove', 16, 'take-kettle-from-stove', 'pour', 10.5)
+  assert.equal(finished.brew.cup, 'dripper')
+  assert.equal(finished.kettle.waterMl, 40)
+})
+
+test('中途倒空水壶后可以补水烧开接着冲', () => {
+  const partial = play(prepare(light(2)), 'bloom', 12, 'pour', 3, 'cancel')
+  const emptied = play(partial, 'empty-kettle')
+  assert.equal(emptied.kettle.waterMl, 0)
+  assert.equal(emptied.kettle.hasBoiled, false)
+  assert.equal(emptied.kettle.location, 'hand')
+  assert.equal(getActionHint(emptied, 'empty-kettle').enabled, false)
+  assert.deepEqual(emptied.brew, partial.brew)
+  const brewed = play(emptied, 'fill-kettle', 'set-kettle-on-stove', 55, 'take-kettle-from-stove', 'pour', 8)
+  assert.equal(brewed.brew.cup, 'dripper')
+  assert.equal(brewed.kettle.waterMl, partial.brew.pouredMl)
+})
+
+test('水用尽时注水停止并保留滤杯里的水量', () => {
+  const partial = play(prepare(light(2)), 'bloom', 12)
+  const { state } = replay({ ...partial, kettle: { ...partial.kettle, waterMl: 3 } }, 'pour', 1)
+  assert.equal(state.kettle.waterMl, 0)
+  assert.equal(state.brew.pouredMl, 43)
+  assert.equal(state.holding, null)
+  assert.equal(state.brew.cup, 'empty')
+})
+
+test('空杯在边桌时不能冲下一杯', () => {
+  const brewed = play(prepare(light(2)), 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup', 'sit', 'drink')
+  assert.equal(getActionHint(brewed, 'drink').enabled, false)
+  const away = play(brewed, 'set-cup-down', 'stand', 'take-kettle-from-rest', 'fill-kettle')
+  assert.equal(getActionHint(away, 'bloom').message, '先把边桌上的杯子放回手冲台')
 })

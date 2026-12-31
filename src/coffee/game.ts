@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { SimulationState } from '../simulation/index.ts'
-import { MIN_POUR_C } from '../simulation/state.ts'
+import { BLOOM_ML, MIN_POUR_C } from '../simulation/state.ts'
 import { createSeating, SEAT_COLLIDER } from '../seating/seat.ts'
 import type { CabinExtension, CabinExtensionContext } from '../world/game.ts'
 import { createCoffeeTargets } from './actions.ts'
@@ -10,10 +10,14 @@ import { createCoffeeEffects } from './effects.ts'
 export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, seated }: SimulationState): string | null {
   if (seated) return '看向窗栓可以开关窗户。看向边桌可以取放咖啡。'
   if (wood === 'carried' || (roomC >= 27 && !window.open)) return null
+  if (brew.cup === 'hand' && !brew.pouredMl) return '对准手冲台上的滤杯，把空杯放回去。'
+  if (brew.cup === 'side-table' && !brew.pouredMl) {
+    return kettle.location === 'hand' ? '先放下水壶，再从边桌拿起空杯。' : '从边桌拿起空杯，放回手冲台。'
+  }
   if (brew.cup === 'hand') return '对准窗边的扶手椅坐下。'
   if (brew.cup === 'side-table') {
     return kettle.location === 'hand'
-      ? '先把水壶放回手冲台，再拿起边桌上的咖啡。'
+      ? '先把水壶放回手冲台，再拿起边桌上的杯子。'
       : '杯子在边桌上。可以拿起它到窗前坐下。'
   }
   if (brew.cup === 'dripper') {
@@ -22,6 +26,7 @@ export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, sea
   const needsHeat = !kettle.hasBoiled || kettle.waterC < MIN_POUR_C
   if (kettle.location === 'hand') {
     if (!kettle.waterMl) return '对准水龙头给水壶装水。'
+    if (kettle.waterMl < BLOOM_ML && !brew.pouredMl) return '对准水龙头补满水，再放上炉顶烧开。'
     if (needsHeat) {
       return stove.phase === 'lit' ? '把水壶放上炉顶加热。' : '先把水壶放上炉顶，再生火。'
     }
@@ -59,12 +64,15 @@ export function createCoffeeGame({ view, audio, targets, notify }: CabinExtensio
 
   return {
     update: effects.update,
+    get kettleBusy() { return effects.kettleBusy },
     onEvent(event, state) {
       effects.onEvent(event)
       if (event.type === 'boiled') notify('水开了')
       if (event.type !== 'action') return
       if (event.action === 'sit' || event.action === 'stand') seating.setSeated(state.seated)
       if (event.action === 'grind') notify('咖啡豆磨好了')
+      if (event.action === 'empty-kettle') notify('水已倒空')
+      if (event.action === 'drink') notify('可以把空杯放在边桌，或带回手冲台')
       if (event.action === 'pour') notify('咖啡冲好了')
     },
     suggestion: coffeeSuggestion,
