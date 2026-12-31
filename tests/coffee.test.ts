@@ -171,8 +171,14 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
   wait(180)
   interact('SideTable')
   press(seatedActions.drink)
-  assert.equal(session.state.brew.cup, 'empty')
+  assert.equal(session.state.brew.cup, 'hand')
+  assert.equal(session.state.brew.pouredMl, 0)
+  interact('SideTable')
+  assert.equal(session.state.brew.cup, 'side-table')
+  interact('SideTable')
   press(seatedActions.stand)
+  interact('CupRest')
+  assert.equal(session.state.brew.cup, 'empty')
 
   interact('KettleRest')
   interact('Sink')
@@ -202,9 +208,9 @@ test('放下水壶后，帮助从放壶切换为取边桌上的咖啡', () => {
   const holdingKettle = {
     ...state,
     kettle: { ...state.kettle, location: 'hand' },
-    brew: { ...state.brew, cup: 'side-table' },
+    brew: { ...state.brew, cup: 'side-table', pouredMl: 250 },
   } as const
-  assert.equal(coffeeSuggestion(holdingKettle), '先把水壶放回手冲台，再拿起边桌上的咖啡。')
+  assert.equal(coffeeSuggestion(holdingKettle), '先把水壶放回手冲台，再拿起边桌上的杯子。')
 
   const { state: handsFree } = dispatchAction(holdingKettle, { type: 'interact', action: 'set-kettle-down' })
   assert.equal(coffeeSuggestion(handsFree), '杯子在边桌上。可以拿起它到窗前坐下。')

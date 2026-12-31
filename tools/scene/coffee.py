@@ -64,7 +64,10 @@ def mug():
     cup.tube(path,[.008+.004*(2*i/24-1)**6 for i in range(25)],"Stoneware",GLAZE,n=20)
     cup.finish()
     liquid = Part("CoffeeInCup",(0,.103,0),parent=cup)
-    liquid.lathe((0,0,0),[(.0554,.001),(.054,.0003),(.052,0),(0,0)],"Enamel","2d140b",n=64)
+    # 同心网格让波峰能穿过杯心。外圈略高，贴住内壁形成弯月面。
+    rings = [(.0554,.001),(.0545,.00038),(.053,.00008)]
+    rings += [(i*.0032,0) for i in range(16,-1,-1)]
+    liquid.lathe((0,0,0),rings,"Coffee","35160a",n=72)
     # 咖啡贴着杯壁处有一圈不连续的细泡。
     rng = Random(94)
     for i in range(96):

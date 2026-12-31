@@ -31,6 +31,8 @@ export function createCabinHud() {
   const message = get('message')
   const intro = get('intro')
   const seatActions = get('seat-actions')
+  const inspect = get<HTMLButtonElement>('inspect')
+  const inspectText = get('inspect-text')
   const drink = get<HTMLButtonElement>('drink')
   const stand = get<HTMLButtonElement>('stand')
   const touch = matchMedia('(pointer: coarse)')
@@ -51,7 +53,7 @@ export function createCabinHud() {
   })
   if (!touch.matches) {
     // 锁定鼠标后，坐姿按钮仅用来标出快捷键。
-    drink.tabIndex = stand.tabIndex = -1
+    inspect.tabIndex = drink.tabIndex = stand.tabIndex = -1
   }
   let introEnds = 0
   let messageEnds = 0
@@ -62,7 +64,7 @@ export function createCabinHud() {
   }
 
   return {
-    entry, sound, help, pause, resume, lowQuality, drink, stand,
+    entry, sound, help, pause, resume, lowQuality, drink, stand, inspect,
     /** 界面中的方向按钮与其对应的行走按键。 */
     directions: Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-direction]')).map((button) => ({
       button,
@@ -109,6 +111,13 @@ export function createCabinHud() {
     /** 玩家劈好第一块柴后收起入口提示。 */
     dismissIntro() {
       intro.hidden = true
+    },
+    /** 掀开壶盖时显示水量。有水时还会显示当前水温。 */
+    setInspection(available: boolean, inspecting: boolean, ml: number, waterC: number) {
+      if (inspect.hidden === available) inspect.hidden = !available
+      if (!available) return
+      const reading = ml > 0 ? `${ml} ml · ${Math.round(waterC)} °C` : '空壶'
+      setText(inspectText, inspecting ? `${reading}　盖上壶盖` : '查看壶内')
     },
     /** 入座后隐藏方向按钮。手里有咖啡时才显示饮用按钮。 */
     setSeated(seated: boolean, drinkable: boolean) {

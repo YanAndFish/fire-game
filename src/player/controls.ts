@@ -31,6 +31,8 @@ interface ControlHandlers {
   readonly toggleHelp: () => void
   /** 切换声音的静音状态。 */
   readonly toggleMute: () => void
+  /** 掀开或盖上手中水壶的盖子。 */
+  readonly inspectKettle: () => void
   /** 尝试执行坐姿快捷动作。返回 false 时保留按键的默认行为。 */
   readonly seatAction: (action: 'drink' | 'stand') => boolean
   /** 提示玩家鼠标只能在窗口内移动。 */
@@ -113,6 +115,9 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
       case 'KeyM':
         handle.gesture()
         handle.toggleMute()
+        break
+      case 'KeyR':
+        if (!handle.isPaused()) handle.inspectKettle()
         break
       case 'KeyF':
         if (handle.seatAction('drink')) event.preventDefault()

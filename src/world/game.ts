@@ -29,7 +29,9 @@ export interface CabinExtensionContext {
 /** 接入手冲与坐姿的动作和动画。省略的方法由炉火流程负责。 */
 export interface CabinExtension {
   /** 使用模拟状态和经过的秒数更新器具、视角与持续音。 */
-  readonly update?: (state: SimulationState, delta: number) => void
+  readonly update?: (state: SimulationState, delta: number, inspectKettle?: boolean) => void
+  /** 接水或闷蒸时需要让壶口对准目标。省略时允许随时查看。 */
+  readonly kettleBusy?: boolean
   /** 收到动作生效、阻止或模拟完成的事件。 */
   readonly onEvent?: (event: SimulationEvent, state: SimulationState) => void
   /** 返回一条下一步建议。返回空值时使用炉火建议。 */
@@ -62,6 +64,7 @@ export function startCabinGame(
   const pick = createAimPicker(colliders)
   let pendingTap: ActionSelection | null = null
   let screen: CabinScreen = 'entry'
+  let inspecting = false
   let helpFromGame = false
   let last = performance.now()
   const session = createCabinSession((event) => {
@@ -96,6 +99,7 @@ export function startCabinGame(
   /** 从已瞄准的场景位置取得当前模拟动作。 */
   function select(target: ActionTarget | null): ActionSelection | null {
     const action = target?.action(session.state)
+    if (extension?.kettleBusy && (action === 'fill-kettle' || action === 'empty-kettle')) return null
     return target && action ? { target: target.id, action } : null
   }
 
@@ -111,6 +115,7 @@ export function startCabinGame(
     session.setPaused(paused)
     audio.setPaused(paused)
     if (paused) {
+      inspecting = false
       controls.clear()
       controls.releasePointer()
     }
@@ -147,16 +152,31 @@ export function startCabinGame(
   /** 坐姿快捷键和按钮共用与场景操作相同的模拟入口。 */
   function seatAction(action: keyof typeof seatedActions) {
     const { seated, paused, brew } = session.state
-    if (!seated || paused || (action === 'drink' && brew.cup !== 'hand')) return false
+    if (inspecting || !seated || paused || (action === 'drink' && (brew.cup !== 'hand' || !brew.pouredMl))) return false
     audio.unlock()
     session.press(seatedActions[action], 'button')
     return true
+  }
+
+  /** 只有手中的水壶空闲时才可以查看。 */
+  function canInspect() {
+    const state = session.state
+    return state.kettle.location === 'hand' && !state.holding && !extension?.kettleBusy
+  }
+
+  /** 按键和触屏按钮共用同一个开盖动作。 */
+  function inspectKettle() {
+    if (!session.state.paused && canInspect()) inspecting = !inspecting
   }
 
   const controls = createPlayerControls(canvas, {
     isPaused: () => session.state.paused,
     look: player.look,
     press(input, point, deferTap) {
+      if (inspecting) {
+        inspecting = false
+        return false
+      }
       const selection = select(aim(point))
       if (deferTap && !canHold(session.state, selection)) {
         pendingTap = selection
@@ -184,6 +204,7 @@ export function startCabinGame(
     toggleHelp,
     toggleMute: () => hud.setMute(audio.toggleMute()),
     seatAction,
+    inspectKettle,
     pointerLockFailed: () => hud.notify('鼠标受窗口边缘限制，也可用方向键环顾'),
   })
   for (const { button, key } of hud.directions) controls.bindDirection(button, key)
@@ -200,6 +221,7 @@ export function startCabinGame(
     view.setLowQuality(enabled)
     hud.setQuality(enabled)
   })
+  hud.inspect.addEventListener('click', inspectKettle)
   hud.drink.addEventListener('click', () => seatAction('drink'))
   hud.stand.addEventListener('click', () => seatAction('stand'))
 
@@ -212,11 +234,12 @@ export function startCabinGame(
     last = now
     if (screen === 'entry') view.update(delta)
     if (!session.state.paused) {
+      player.inspect(inspecting, delta)
       player.look(controls.lookX * delta * 490, controls.lookY * delta * 380)
       if (!session.state.seated) audio.step(player.move(controls.sideways, controls.forward, delta))
-      const center = aim(null)
+      const center = inspecting ? null : aim(null)
       const centerSelection = select(center)
-      const point = controls.pointerPoint
+      const point = inspecting ? null : controls.pointerPoint
       const pointer = point ? aim(point) : center
       const pointerSelection = select(pointer)
       if (pendingTap && !isPendingTap(pointerSelection)) pendingTap = null
@@ -235,7 +258,7 @@ export function startCabinGame(
         hint = { enabled: false, mode: 'press', message }
       }
       hud.update(state.roomC, feedback, hint, !!centerSelection, performance.now())
-      hud.setSeated(state.seated, state.brew.cup === 'hand')
+      hud.setSeated(state.seated, state.brew.cup === 'hand' && state.brew.pouredMl > 0)
 
       const fireStrength = effects.update(state, feedback, delta)
       view.setFire(fireStrength, feedback.draftStrength)
@@ -243,7 +266,9 @@ export function startCabinGame(
       view.setTemperature(state.roomC)
       view.update(delta)
       hearth.update()
-      extension?.update?.(state, delta)
+      if (!canInspect()) inspecting = false
+      extension?.update?.(state, delta, inspecting)
+      hud.setInspection(canInspect(), inspecting, state.kettle.waterMl, state.kettle.waterC)
 
       const fireDistance = view.camera.position.distanceTo(fireSource)
       const windowDistance = view.camera.position.distanceTo(windowSource)

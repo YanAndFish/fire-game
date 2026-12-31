@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Box3, BoxGeometry, Group, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { createSlosh } from '../src/coffee/slosh.ts'
 import { createCoffeeEffects } from '../src/coffee/effects.ts'
 import { createSimulation } from '../src/simulation/index.ts'
 import plan from '../src/view/cabin.json' with { type: 'json' }
@@ -112,4 +113,79 @@ test('从座位把杯子放到树墩上时，杯底越过扶手后才落到桌�
   }
   assert.ok(cup.position.distanceTo(table) < 0.001)
   effects.dispose()
+})
+
+test('接水时壶内水位逐渐升高', () => {
+  const { effects, kettle } = createView()
+  const initial = createSimulation()
+  const state = { ...initial, kettle: { ...initial.kettle, location: 'hand' as const, waterMl: 250 } }
+  effects.update(initial, 0)
+  effects.onEvent({ type: 'action', action: 'fill-kettle' })
+  const water = kettle.getObjectByName('KettleWater')!
+  for (let i = 0; i < 12; i++) effects.update(state, .05)
+  assert.ok(water.visible)
+  const partial = water.position.y
+  assert.equal(effects.flow, 'fill')
+  for (let i = 0; i < 20; i++) effects.update(state, .05)
+  assert.ok(partial > 0 && water.position.y > partial)
+  assert.ok(water.position.y < .193)
+  effects.dispose()
+  assert.equal(kettle.getObjectByName('KettleWater'), undefined)
+})
+
+test('俯视查看时壶身竖直且水位随剩余水量下降', () => {
+  const { effects, kettle, camera } = createView()
+  const initial = createSimulation()
+  camera.position.set(-1.85, 1.53, .3)
+  camera.rotation.set(-1.15, 1.2, 0, 'YXZ')
+  const water = kettle.getObjectByName('KettleWater')!
+  let height = Infinity
+  for (const waterMl of [250, 210, 60, 0]) {
+    const state = { ...initial, kettle: { ...initial.kettle, location: 'hand' as const, waterMl } }
+    effects.update(state, .05, true)
+    assert.ok(new Vector3(0, 1, 0).applyQuaternion(kettle.quaternion).y > .9999)
+    assert.equal(water.visible, waterMl > 0)
+    if (waterMl > 0) {
+      assert.ok(water.position.y < height)
+      height = water.position.y
+    }
+  }
+})
+
+test('喝完后空杯回到手中', () => {
+  const { effects, cup, camera } = createView()
+  const initial = createSimulation()
+  camera.position.fromArray(plan.cameras.seat.position)
+  const state = { ...initial, seated: true, brew: { ...initial.brew, cup: 'hand' as const } }
+  effects.update({ ...state, brew: { ...state.brew, pouredMl: 250 } }, 0)
+  const hand = cup.position.clone()
+  effects.onEvent({ type: 'action', action: 'drink' })
+  for (let i = 0; i < 32; i++) {
+    effects.update(state, .05)
+    assert.ok(cup.visible && cup.position.distanceTo(camera.position) < 1)
+  }
+  assert.equal(cup.getObjectByName('CoffeeInCup')!.visible, false)
+  assert.ok(hand.distanceTo(cup.position) < .001)
+})
+
+test('端杯行走时液面起伏，停步后恢复平静', () => {
+  const cup = new Group()
+  const liquid = new Group()
+  const surface = new Mesh(new BoxGeometry(.09, .001, .04))
+  liquid.add(surface)
+  cup.add(liquid)
+  const slosh = createSlosh(cup, liquid)
+  const vertices = surface.geometry.getAttribute('position')
+  const before = vertices.array.slice()
+  slosh(true, 0)
+  for (let i = 0; i < 45; i++) {
+    cup.position.x += 1.72 / 60
+    slosh(true, 1 / 60)
+  }
+  assert.notDeepEqual(vertices.array, before)
+  const moving = vertices.array.slice()
+  for (let i = 0; i < 8; i++) slosh(true, 1 / 60)
+  assert.notDeepEqual(vertices.array, moving)
+  for (let i = 0; i < 300; i++) slosh(true, 1 / 60)
+  assert.deepEqual(vertices.array, before)
 })

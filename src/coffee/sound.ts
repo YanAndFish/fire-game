@@ -12,6 +12,7 @@ const ACTION_SOUND: Partial<Record<CabinAction, string>> = {
   'set-kettle-down': 'cup',
   'set-kettle-on-stove': 'cup',
   'take-cup': 'cup',
+  'return-cup': 'cup',
   'set-cup-down': 'cup',
   'take-cup-from-table': 'cup',
   drink: 'sip',

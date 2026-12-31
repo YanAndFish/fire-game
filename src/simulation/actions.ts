@@ -30,6 +30,7 @@ interface ActionRule {
 
 /** 水壶还不能注水时说明下一步。 */
 function waterBlock({ kettle }: SimulationState): string | undefined {
+  if (!kettle.waterMl) return '水壶空了，去水龙头接水'
   if (!kettle.hasBoiled) return '先把水烧开'
   if (kettle.waterC < MIN_POUR_C) return '水凉了，把水壶放回炉上加热'
 }
@@ -131,11 +132,21 @@ const ACTIONS: ActionRules = {
       if (item && item !== 'kettle') return '先放下手中的物品'
       if (kettle.location === 'stove') return '先从炉顶提起水壶'
       if (kettle.location === 'rest') return '先从手冲台提起水壶'
-      if (kettle.waterMl > 0) return '壶里还有水'
+      if (kettle.waterMl >= BREW_ML) return '壶已装满，对准水槽可以倒掉'
     },
+    apply: (state) => {
+      const { waterMl, waterC } = state.kettle
+      const mixed = (waterMl * waterC + (BREW_ML - waterMl) * TAP_WATER_C) / BREW_ML
+      return { ...state, kettle: { location: 'hand', waterMl: BREW_ML, waterC: mixed, hasBoiled: false } }
+    },
+  },
+  'empty-kettle': {
+    label: '倒掉壶里的水',
+    hand: 'kettle',
+    blocked: ({ kettle }) => kettle.waterMl === 0 ? '壶里没有水' : undefined,
     apply: (state) => ({
       ...state,
-      kettle: { location: 'hand', waterMl: BREW_ML, waterC: TAP_WATER_C, hasBoiled: false },
+      kettle: { location: 'hand', waterMl: 0, waterC: state.roomC, hasBoiled: false },
     }),
   },
   'set-kettle-on-stove': {
@@ -195,8 +206,10 @@ const ACTIONS: ActionRules = {
     label: '注入少量热水闷蒸',
     hand: 'kettle',
     blocked: (state) => {
+      if (state.brew.cup === 'side-table') return '先把边桌上的杯子放回手冲台'
       if (state.brew.dose !== 'in-filter') return '先在滤杯里放好滤纸和咖啡粉'
       if (state.brew.pouredMl > 0) return '这杯咖啡已开始闷蒸'
+      if (state.kettle.waterMl < BLOOM_ML) return '闷蒸用水不足，去水龙头补水'
       return waterBlock(state)
     },
     apply: (state) => {
@@ -225,17 +238,23 @@ const ACTIONS: ActionRules = {
     apply: (state) => ({ ...state, brew: { ...state.brew, cup: 'hand' } }),
   },
   'set-cup-down': {
-    label: '把咖啡放在边桌',
+    label: '把杯子放在边桌',
     posture: 'either',
     hand: 'cup',
     apply: (state) => ({ ...state, brew: { ...state.brew, cup: 'side-table' } }),
   },
   'take-cup-from-table': {
-    label: '从边桌拿起咖啡',
+    label: '从边桌拿起杯子',
     posture: 'either',
     hand: 'empty',
-    blocked: ({ brew }) => brew.cup !== 'side-table' ? '边桌上没有咖啡' : undefined,
+    blocked: ({ brew }) => brew.cup !== 'side-table' ? '边桌上没有杯子' : undefined,
     apply: (state) => ({ ...state, brew: { ...state.brew, cup: 'hand' } }),
+  },
+  'return-cup': {
+    label: '把空杯放回手冲台',
+    hand: 'cup',
+    blocked: ({ brew }) => brew.pouredMl > 0 ? '杯子里还有咖啡' : undefined,
+    apply: (state) => ({ ...state, brew: { ...state.brew, cup: 'empty' } }),
   },
   sit: {
     label: '坐在窗边',
@@ -250,14 +269,15 @@ const ACTIONS: ActionRules = {
     label: '喝完咖啡',
     posture: 'seated',
     hand: 'cup',
-    apply: (state) => ({ ...state, brew: emptyBrew() }),
+    blocked: ({ brew }) => brew.pouredMl === 0 ? '杯子已经空了' : undefined,
+    apply: (state) => ({ ...state, brew: { ...emptyBrew(), cup: 'hand' } }),
   },
 }
 
 const MISSING_ITEM: Record<CarriedItem, string> = {
   wood: '先拿起劈好的柴',
   kettle: '先提起水壶',
-  cup: '先拿起咖啡',
+  cup: '先拿起杯子',
 }
 
 /** 判断该动作是否要在按住期间分步执行。 */
@@ -285,7 +305,9 @@ export function getActionHint(state: SimulationState, action: CabinAction): Acti
     blocked = rule.blocked?.(state)
   }
 
-  const label = action === 'toggle-window' ? (state.window.open ? '关窗' : '开窗') : rule.label
+  let label = rule.label
+  if (action === 'toggle-window') label = state.window.open ? '关窗' : '开窗'
+  if (action === 'fill-kettle' && state.kettle.waterMl > 0) label = '给水壶补满水'
   return { enabled: blocked === undefined, mode, message: blocked ?? label }
 }
 
@@ -324,7 +346,13 @@ export function tickHold(state: SimulationState): SimulationResult {
     }
     case 'pour':
       next = transferWater(next, 1)
-      if (next.brew.pouredMl < BREW_ML) return { state: next, events: [] }
+      if (next.brew.pouredMl < BREW_ML) {
+        if (next.kettle.waterMl > 0) return { state: next, events: [] }
+        return {
+          state: { ...next, holding: null },
+          events: [{ type: 'blocked', action, message: '壶已空，补水烧开后可以接着冲' }],
+        }
+      }
       next = { ...next, brew: { ...next.brew, cup: 'dripper' } }
       break
   }

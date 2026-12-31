@@ -30,6 +30,8 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { loadIndirect } from './indirect.ts'
 import { createWindowReflection } from './window.ts'
+import { createWindowSnow } from '../effects/window-snow.ts'
+import { createCurtain } from '../effects/curtain.ts'
 import { createSnow, createWindowMist } from '../effects/weather.ts'
 import { createCounterShadows } from './counter-shadows.ts'
 import { createCombustion } from './combustion.ts'
@@ -57,7 +59,7 @@ export interface CabinView {
   setFire(strength: number, draft?: number): void
   /** 设置窗扇的目标开合状态。 */
   setWindow(open: boolean): void
-  /** 设置室温，用于调整窗玻璃的冷暖与雾气。 */
+  /** 按室温调整窗雾和地面积雪的融化速度。 */
   setTemperature(roomC: number): void
   /** 降低或恢复绘制分辨率。相机视野和操作位置保持在屏幕原处。 */
   setLowQuality(enabled: boolean): void
@@ -274,7 +276,7 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
     node.receiveShadow = !exterior && !surface.transparent
     if (!exterior && surface.name !== 'WindowGlass') node.layers.enable(1)
     // 同一种布或瓷器共用一份分层材质。瓷釉的高光与下层陶土分开计算。
-    const fabric = ['Wool', 'Rug', 'Linen', 'Selvedge', 'Twill'].includes(surface.name)
+    const fabric = ['Wool', 'Rug', 'Linen', 'Flax', 'Selvedge', 'Twill'].includes(surface.name)
     if (fabric || surface.name === 'Enamel' || surface.name === 'Stoneware') {
       let coating = coatings.get(surface)
       if (!coating) {
@@ -423,7 +425,7 @@ function reflectRoom(scene: Scene, model: Group, renderer: WebGLRenderer) {
   scene.environmentIntensity = .29
   const strengths = new Map([
     ['Brass', 2.58], ['Pewter', 1.86], ['Steel', 2.67], ['Iron', 1.47],
-    ['Stoneware', 1.32], ['Enamel', 1.28], ['Glass', .86], ['StoveGlass', 2.04], ['Bulb', 2.18],
+    ['Coffee', 2.62], ['Stoneware', 1.32], ['Enamel', 1.28], ['Glass', .86], ['StoveGlass', 2.04], ['Bulb', 2.18],
     ['JarGlass', 2.19], ['WindowGlass', 1.33], ['Worktop', .61], ['Floorboards', .46],
   ])
   model.traverse((node) => {
@@ -454,7 +456,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   for (const name of ['WetGrounds', 'CoffeeGrounds', 'CoffeeInCup']) model.getObjectByName(name)!.visible = false
   scene.add(model, indirect)
   const sash = model.getObjectByName('WindowSash')!
-  const curtain = model.getObjectByName('Curtain')!
+  const curtain = createCurtain(model.getObjectByName('Curtain_Flax') as Mesh)
   const { desk, beam, fire, coals } = addLighting(scene, renderer)
   // 拍摄室内反射时，炉膛里只有冷炭。柴和火绒的显隐由游戏状态控制。
   const fuels = ['FireLog1', 'FireLog2', 'FireLog3', 'FireTinder'].map(name => model.getObjectByName(name)!)
@@ -470,6 +472,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   const updateShadows = createCounterShadows(model, desk, beam)
   const reflectWindow = createWindowReflection(scene, model, renderer)
   const snow = createSnow(scene)
+  const indoors = createWindowSnow(scene, sash)
   const fog = createWindowMist(sash)
   let snowPixels = 900
   let lowQuality = false
@@ -544,8 +547,10 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
       coals.intensity = strength.light * 0.064
       firebox.update(strength.flame, strength.ember, draft, delta)
       sash.rotation.y = reduce ? windowAngle : MathUtils.damp(sash.rotation.y, windowAngle, 9, delta)
-      curtain.rotation.x = reduce ? 0 : (0.018 + draft * 0.12) * Math.sin(elapsed * (1.5 + draft))
+      const opening = MathUtils.smoothstep(sash.rotation.y, .005, MathUtils.degToRad(65))
+      curtain(elapsed, reduce ? 0 : opening, draft)
       snow(elapsed, snowPixels)
+      indoors(delta, windowAngle > 0 ? opening : 0, draft, roomC, snowPixels, reduce)
       const warmth = MathUtils.clamp((roomC - 12) / 16, 0, 1)
       const targetMist = windowAngle > 0 ? 0.06 : 0.31 + warmth * 0.21
       mist = reduce ? targetMist : MathUtils.damp(mist, targetMist, 1.6, delta)

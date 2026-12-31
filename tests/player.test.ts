@@ -186,3 +186,14 @@ test('开窗吹灭小火后可以用余柴重新点燃', () => {
   interact('StoveInteraction')
   assert.equal(session.state.stove.phase, 'lit')
 })
+
+test('查看水壶结束后恢复之前的朝向', () => {
+  const camera = new PerspectiveCamera()
+  const player = createPlayerCamera(camera, [])
+  player.look(250, -78)
+  const before = camera.quaternion.clone()
+  for (let i = 0; i < 30; i++) player.inspect(true, .03)
+  assert.ok(camera.rotation.x < -1)
+  for (let i = 0; i < 30; i++) player.inspect(false, .03)
+  assert.ok(before.angleTo(camera.quaternion) < .00001)
+})

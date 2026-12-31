@@ -228,9 +228,31 @@ async function brewAndSit(page, player, screenshot) {
   for (const cup of [1, 2]) {
     if (cup === 1) await walk(passage)
     await walk(counter)
-    if (cup === 2) await interact('KettleRest', '从手冲台提起水壶', 0.7)
+    if (cup === 2) {
+      await interact('Dripper', '把空杯放回手冲台', 0.8)
+      await interact('KettleRest', '从手冲台提起水壶', 0.7)
+    }
     await walk(sink)
-    await interact('Sink', '给水壶装水', 0.48)
+    await interact('Sink', '给水壶装水', .48)
+    if (cup === 1) {
+      await tick(3.4)
+      await page.keyboard.press('KeyR')
+      await tick(.75)
+      assert.match(await page.locator('#inspect-text').innerText(), /250 ml/)
+      await screenshot('water')
+      await page.keyboard.press('KeyR')
+      await tick(.8)
+      await interact('Drain', '倒掉壶里的水', 1.3, [-2.888, .80, .77])
+      await screenshot('drain')
+      await tick(3.1)
+      await page.keyboard.press('KeyR')
+      await tick(.75)
+      assert.match(await page.locator('#inspect-text').innerText(), /空壶/)
+      await page.keyboard.press('KeyR')
+      await tick(.8)
+      await interact('Sink', '给水壶装水', 1.9)
+      await screenshot('fill')
+    }
     await walk(counter, passage, stove)
     await interact('StoveTop', '把水壶放上炉顶', 1)
     await walk(passage, counter)
@@ -258,12 +280,12 @@ async function brewAndSit(page, player, screenshot) {
 
     if (cup === 1) {
       await screenshot('seat')
-      await interact('SideTable', '把咖啡放在边桌', 0.6)
+      await interact('SideTable', '把杯子放在边桌', 0.6)
       await screenshot('side-table-detail')
       await look(-0.55, -0.27)
       await tick(0.3)
       await screenshot('side-table')
-      await interact('SideTable', '从边桌拿起咖啡', 0.6)
+      await interact('SideTable', '从边桌拿起杯子', 0.6)
       const angle = 65 * Math.PI / 180
       const openHandle = [
         -2.75 + 1.1 * Math.cos(angle) + 0.138 * Math.sin(angle),
@@ -283,6 +305,13 @@ async function brewAndSit(page, player, screenshot) {
     await hold('KeyF', 1.2)
     assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
     assert.ok(await page.locator('#stand').isVisible(), '喝完后可以起身')
+    if (cup === 1) {
+      await tick(1)
+      await screenshot('empty-cup')
+      await interact('SideTable', '把杯子放在边桌', .9)
+      await interact('SideTable', '从边桌拿起杯子', .9)
+      assert.ok(!await page.locator('#drink').isVisible(), '从边桌取回空杯后不能再喝')
+    }
 
     await page.keyboard.press('KeyH')
     await quality.click()

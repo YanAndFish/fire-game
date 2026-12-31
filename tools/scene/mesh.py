@@ -113,6 +113,12 @@ class Part:
         inset = min(edge, min(half) * 0.8)
         axis = grain if grain is not None else size.index(max(size))
         offset = (rng.random(), rng.random())
+        if mat == "Cladding":
+            # 松木贴图沿高度有三排木节。多数墙板取两排之间的直纹，少数取带小节的窄条。
+            band = offset[1]
+            row = (.24 + (band-.1)*.33 if band < .20
+                   else (.114,.371,.642,.895)[int((band-.2)*5)])
+            run = 2.05 + .74*band
         verts, normals, faces, uv = [], [], [], []
         corners = {}
         for a in range(3):
@@ -133,6 +139,8 @@ class Part:
                         uv.append((pt[u]/.21+.5, pt[v]/size[v]+.5))
                     elif mat in ("Iron","Pewter","Steel","Leather","Slate","Enamel"):
                         uv.append((pt[u]/.29+offset[0],pt[v]/.29+offset[1]))
+                    elif mat == "Cladding":
+                        uv.append((pt[u]/run+offset[0], pt[v]/1.34+row))
                     elif mat == "Worktop":
                         uv.append((pt[u]/size[u]+.5, pt[v]/size[v]+.5 if a == 1 else .17+pt[v]))
                     elif mat == "Rug":

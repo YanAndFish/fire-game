@@ -50,6 +50,13 @@ def finishes(save, normals):
     across = np.cos(np.pi*y/4)
     loops = np.cos(np.pi*x/2+.24*fine)+np.sin(np.pi*y/2+.42*medium)
     surface("Linen",.24*np.abs(along-across)+.038*grain,.82+.062*along*across+.043*fine)
+    # 粗纱有长短不一的竹节。经线比纬线深，交叉处交替凸起。
+    warp = np.cos(np.pi*x/4+.16*medium)
+    weft = np.cos(np.pi*y/4+.21*fine)
+    slub = .52*grain.mean(axis=0)[None,:]+.32*grain.mean(axis=1)[:,None]
+    thread = .074*(warp+weft)+.078*np.abs(warp-weft)+slub+.056*grain
+    save("flax",(.77+thread+.025*wide)[...,None]*[1,.966,.913])
+    surface("Flax",thread+.11*np.abs(warp-weft),.79+.054*fine-.09*thread)
     surface("Rug",.19*loops+.11*grain+.12*fine,.86+.039*loops+.032*medium)
     surface("Wool",.14*grain+.13*fine+.064*loops,.89+.038*fine+.018*loops)
     surface("Twill",.1*grain+.143*np.cos((abs(x%32-16)+y)*np.pi/4),.82+.055*medium+.034*grain)
