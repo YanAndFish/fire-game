@@ -1,5 +1,18 @@
 import type { CabinAction } from '../simulation/index.ts'
 
+/** 每路的默认百分比对应音效制作时的混音电平。 */
+export const DEFAULT_LEVELS = { effects: 80, ambient: 80, music: 60 }
+export type Channel = keyof typeof DEFAULT_LEVELS
+
+/** 读取玩家在这台设备上设置的音量。禁止访问存储时使用默认值。 */
+export function storedLevel(name: Channel) {
+  try {
+    const saved = localStorage.getItem('cabin.volume.' + name)
+    if (saved !== null && /^([0-9]{1,2}|100)$/.test(saved)) return Number(saved)
+  } catch { /* 隐私模式可能禁止访问本地存储。 */ }
+  return DEFAULT_LEVELS[name]
+}
+
 const HEARTH_SOUNDS = ['night', 'wind', 'hearth', 'handle', 'chop', 'wood', 'match', 'step', 'step2'] as const
 const ACTION_SOUND: Partial<Record<CabinAction, [string, number]>> = {
   'toggle-window': ['handle', .47],
@@ -29,6 +42,8 @@ export function createCabinAudio(directory: string) {
   const loops = new Map<string, SoundLoop>()
   let context: AudioContext | null = null
   let master: GainNode | null = null
+  const channels = new Map<Channel, GainNode>()
+  const levels = { ...DEFAULT_LEVELS }
   let paused = false
   let muted = false
   let footDistance = 0.18
@@ -69,7 +84,7 @@ export function createCabinAudio(directory: string) {
     const gain = context.createGain()
     source.buffer = buffer
     gain.gain.value = volume
-    source.connect(gain).connect(master)
+    source.connect(gain).connect(channels.get('effects')!)
     source.addEventListener('ended', () => {
       source.disconnect()
       gain.disconnect()
@@ -92,6 +107,12 @@ export function createCabinAudio(directory: string) {
         master = context.createGain()
         master.gain.value = muted ? 0 : 0.78
         master.connect(context.destination)
+        for (const name of Object.keys(levels) as Channel[]) {
+          const channel = context.createGain()
+          channel.gain.value = levels[name] / DEFAULT_LEVELS[name]
+          channel.connect(master)
+          channels.set(name, channel)
+        }
         if (paused) void context.suspend().catch(() => {})
         for (const name of downloads.keys()) decode(context, name)
       }
@@ -111,6 +132,17 @@ export function createCabinAudio(directory: string) {
       updateMute()
       return muted
     },
+    /** 单独调整一组声音。暂停时直接设值，以免恢复播放时漏出一小段旧音量。 */
+    setLevel(name: Channel, percent: number) {
+      levels[name] = percent
+      const channel = channels.get(name)
+      if (!context || !channel) return
+      const gain = channel.gain
+      gain.cancelScheduledValues(context.currentTime)
+      const value = percent / DEFAULT_LEVELS[name]
+      if (paused) gain.setValueAtTime(value, context.currentTime)
+      else gain.setTargetAtTime(value, context.currentTime, .03)
+    },
     /** 调节持续音。声音淡出后保留播放位置，便于下一次平滑淡入。 */
     setLoop(name: string, volume: number) {
       if (!context || !master || paused) return
@@ -123,7 +155,8 @@ export function createCabinAudio(directory: string) {
         gain.gain.value = 0
         source.buffer = buffer
         source.loop = true
-        source.connect(gain).connect(master)
+        const channel = name === 'night' ? 'music' : name === 'wind' || name === 'hearth' ? 'ambient' : 'effects'
+        source.connect(gain).connect(channels.get(channel)!)
         source.start()
         loop = { gain, volume: 0 }
         loops.set(name, loop)

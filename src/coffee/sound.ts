@@ -1,4 +1,5 @@
 import { MathUtils } from 'three'
+import { LIFT_TICKS } from '../simulation/state.ts'
 import type { createCabinAudio } from '../effects/audio.ts'
 import type { CabinAction, SimulationEvent, SimulationState } from '../simulation/index.ts'
 
@@ -15,11 +16,11 @@ const ACTION_SOUND: Partial<Record<CabinAction, string>> = {
   'return-cup': 'cup',
   'set-cup-down': 'cup',
   'take-cup-from-table': 'cup',
-  drink: 'sip',
 }
 
 /** 让手冲声音跟随成功动作、水温和水流。 */
 export function createCoffeeSound(audio: CoffeeAudio) {
+  let nextSip = 0
   audio.preload(['boil', 'grind', 'pour', 'beans', 'cup', 'sip'])
 
   return {
@@ -32,6 +33,11 @@ export function createCoffeeSound(audio: CoffeeAudio) {
     /** 用壶到玩家的距离衰减沸水声。接水声比手冲水流轻。 */
     update(state: SimulationState, flow: 'fill' | 'pour' | null, kettleDistance: number) {
       const { kettle, holding, stove } = state
+      // 第一口在杯沿到嘴边时响起，短促松开再按也要等上一次吞咽结束。
+      if (holding?.action === 'drink' && holding.ticks > LIFT_TICKS && state.ticks >= nextSip) {
+        audio.play('sip', .24)
+        nextSip = state.ticks + 32
+      }
       const onFire = kettle.location === 'stove' && stove.phase === 'lit' && kettle.waterMl > 0
       const nearBoil = onFire ? MathUtils.smoothstep(kettle.waterC, 87, 99) : 0
       const distanceGain = 1 / (1 + .25 * kettleDistance)

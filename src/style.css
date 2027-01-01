@@ -228,7 +228,7 @@ progress::-moz-progress-bar { background: var(--gold) }
 }
 #paused:has(#tips:not([hidden])) { background: linear-gradient(90deg, #07111cf7, #0a1522de 60%, #07101d50) }
 .menu, #tips { margin-block: auto; flex: none }
-.menu { width: clamp(245px, 23vw, 408px); font-size: clamp(18px, 2.35vh, 28px) }
+.menu { width: clamp(300px, 26vw, 430px); font-size: clamp(18px, 2.35vh, 28px) }
 .menu header { text-align: center; margin-bottom: clamp(22px, 6vh, 84px) }
 .menu .ridge { width: 10.2em; margin: auto }
 h2 { font-size: 2.1em }
@@ -268,6 +268,45 @@ nav button:focus::before {
   opacity: 1;
 }
 nav kbd, nav button span:last-child { color: var(--gold); font: 500 .7em system-ui, sans-serif; letter-spacing: .07em }
+/* 选项名可单独静音。滑块的触摸范围覆盖整行高度。 */
+.mixer {
+  display: grid;
+  grid-template-columns: 6.6em 1fr 2.9em;
+  align-items: center;
+  gap: .38em;
+  padding-right: .7em;
+}
+.mixer button { min-height: 2.2em; padding-right: 0; letter-spacing: .06em }
+.mixer button[aria-pressed="false"] { opacity: .64 }
+.mixer output { font: 500 .72em system-ui; font-variant-numeric: tabular-nums; color: var(--gold); text-align: right }
+.mixer input {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 2.25em;
+  margin: 0;
+  background: linear-gradient(to right, var(--gold) var(--level), #fff4 var(--level)) center / 100% 3px no-repeat;
+  cursor: pointer;
+  font: inherit;
+  touch-action: pan-y;
+}
+.mixer input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  transform: rotate(45deg);
+  border: 2px solid #543d25;
+  background: #ffdfaa;
+  box-shadow: 0 0 7px #ffdb9180;
+}
+.mixer input::-moz-range-thumb { border-radius: 0; transform: rotate(45deg); background: #ffdfaa; border: 2px solid #543d25 }
+.mixer input:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px }
+@media (max-height: 510px) {
+  nav { gap: 1px }
+  nav button, .mixer button { min-height: 2.06em }
+  #paused .menu { margin-block: auto }
+  .mixer input { height: 2em }
+}
 #tips { width: min(38vw, 440px); font-size: clamp(14px, 1.85vh, 21px) }
 h3 { font: 600 1.5em var(--serif); letter-spacing: .2em; color: var(--gold) }
 #suggestion { margin: 1em 0 1.6em; line-height: 1.8 }
@@ -308,43 +347,52 @@ dd { color: #f2d3a1; text-align: right }
 }
 @media (min-width: 536px) and (max-width: 700px) and (max-height: 510px) {
   #paused { gap: 5vw; padding-inline: 5vw }
-  .menu { width: 39vw }
-  #tips { width: 46vw }
+  .menu { width: 44vw; font-size: clamp(15px, 2.75vw, 18px) }
+  #tips { width: 41vw }
 }
 @media (pointer: coarse) {
   .desktop { display: none !important }
   .touch:not([hidden]) { display: block !important }
   #playing button { pointer-events: auto; min-width: 46px; min-height: 46px; touch-action: none }
-  #pause, .movement button {
-    background: #0c162273;
+  #pause {
     border-radius: 50%;
+    background: #0c162273;
     border: 1px solid #f1d5a280;
   }
-  #playing .movement {
+  #joystick {
     position: absolute;
-    bottom: max(4%, env(safe-area-inset-bottom));
-    left: max(var(--edge), env(safe-area-inset-left));
-    display: grid !important;
-    grid-template-columns: repeat(3, 46px);
-    gap: 4px;
+    width: clamp(112px, 24vmin, 154px);
+    aspect-ratio: 1;
+    left: calc(max(var(--edge), env(safe-area-inset-left)) + 8px);
+    bottom: calc(max(5%, env(safe-area-inset-bottom)) + 6px);
+    border-radius: 50%;
+    border: 1px solid #ffe8be87;
+    box-shadow: 0 2px 14px #080c1240, inset 0 0 20px #10131c7d;
+    background: radial-gradient(circle, #13223275 53%, #fff1ca61 54%, transparent 56%), #0c162251;
+    pointer-events: auto;
+    touch-action: none;
   }
-  .movement button::before {
+  #joystick::before {
     content: "";
-    display: block;
-    width: 10px;
-    height: 10px;
-    margin: auto;
-    border: solid currentColor;
-    border-width: 2px 2px 0 0;
-    transform: rotate(-45deg);
+    position: absolute;
+    inset: 4%;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from -2deg, #f3d8a9b0 0 4deg, transparent 4deg 45deg);
+    mask: radial-gradient(transparent 62%, black 64%);
   }
-  .movement button:active { color: var(--gold); background: #0c1622b8 }
-  .movement button:first-child { grid-column: 2 }
-  .movement button:nth-child(2) { grid-column: 1; transform: rotate(-90deg) }
-  .movement button:nth-child(3) { transform: rotate(180deg) }
-  .movement button:nth-child(4) { transform: rotate(90deg) }
-  .seated #playing .movement { display: none !important }
-  .feedback { bottom: calc(110px + 4%) }
+  #joystick span {
+    position: absolute;
+    inset: 29%;
+    border-radius: 50%;
+    border: 1px solid #ffe3b2ce;
+    background: radial-gradient(circle at 42% 30%, #fbe3bb85, #af9b7d55), #0f1923bf;
+    box-shadow: inset 0 1px 4px #fff2c633, 0 3px 9px #0408119e;
+    transition: transform 100ms ease-out;
+  }
+  #joystick.active span { transition: none; border-color: var(--gold); background-color: #765333 }
+  .seated #joystick.touch { display: none !important }
+  .feedback { bottom: clamp(76px, 21vh, 168px) }
+  @media (max-width: 535px) { .feedback { bottom: 156px } }
   .seated .feedback { bottom: 92px }
   #hud:not(.seated) #seat-actions {
     left: auto;

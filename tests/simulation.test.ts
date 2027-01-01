@@ -108,7 +108,7 @@ test('闷蒸时吹熄炉火后，可用剩柴重新烧水冲完咖啡', () => {
   const primed = play(stopped.state, 'add-tinder')
   assert.equal(getActionHint(primed, 'ignite').message, '风太大，关窗后再点火')
   const finished = play(primed, 'toggle-window', 'ignite', 8, 'take-kettle-from-stove', 'pour', 10.5,
-    'set-kettle-down', 'take-cup', 'sit', 'drink')
+    'set-kettle-down', 'take-cup', 'sit', 'drink', 6.7)
   assert.equal(finished.seat, 'chair')
   assert.equal(finished.brew.cup, 'hand')
   assert.equal(finished.stove.logs, 1)
@@ -168,9 +168,9 @@ test('咖啡喝完后可以重新取料冲第二杯', () => {
   const seated = play(brewed, 'set-kettle-down', 'take-cup', 'sit', 'set-cup-down', 180)
   assert.equal(seated.stove.phase, 'lit')
   assert.equal(getCabinFeedback(seated).comfort, 'comfortable')
-  const second = play(seated, 'take-cup-from-table', 'drink', 'stand', 'return-cup', 'take-kettle-from-rest',
+  const second = play(seated, 'take-cup-from-table', 'drink', 6.7, 'stand', 'return-cup', 'take-kettle-from-rest',
     'fill-kettle', 'set-kettle-on-stove', 'add-filter', 'take-beans', 'grind', 6, 'add-grounds', 50,
-    'take-kettle-from-stove', 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup', 'sit', 'drink')
+    'take-kettle-from-stove', 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup', 'sit', 'drink', 6.7)
   assert.equal(second.brew.cup, 'hand')
   assert.equal(second.brew.pouredMl, 0)
   assert.equal(second.seat, 'chair')
@@ -178,7 +178,7 @@ test('咖啡喝完后可以重新取料冲第二杯', () => {
 
 test('相同命令和等待时间得到相同状态与事件', () => {
   const start = prepare(light(2))
-  const commands = ['bloom', 12, 'pour', 2, 'cancel', 3, 'pour', 8.5, 'set-kettle-down', 'take-cup', 'sit', 'drink'] as const
+  const commands = ['bloom', 12, 'pour', 2, 'cancel', 3, 'pour', 8.5, 'set-kettle-down', 'take-cup', 'sit', 'drink', 6.7] as const
   const first = replay(start, ...commands)
   assert.deepEqual(first, replay(start, ...commands))
   assert.equal(first.state.brew.cup, 'hand')
@@ -221,7 +221,7 @@ test('水用尽时注水停止并保留滤杯里的水量', () => {
 })
 
 test('空杯在边桌时不能冲下一杯', () => {
-  const brewed = play(prepare(light(2)), 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup', 'sit', 'drink')
+  const brewed = play(prepare(light(2)), 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup', 'sit', 'drink', 6.7)
   assert.equal(getActionHint(brewed, 'drink').enabled, false)
   const away = play(brewed, 'set-cup-down', 'stand', 'take-kettle-from-rest', 'fill-kettle')
   assert.equal(getActionHint(away, 'bloom').message, '先把边桌上的杯子放回手冲台')
@@ -232,11 +232,37 @@ test('站着或坐在门边长椅上都能喝完手中的咖啡', () => {
   const bench = play(cup, 'sit-bench')
   assert.equal(bench.seat, 'bench')
   for (const state of [cup, bench]) {
-    const empty = play(state, 'drink')
+    const empty = play(state, 'drink', 6.7)
     assert.equal(empty.seat, state.seat)
     assert.equal(empty.brew.cup, 'hand')
     assert.equal(empty.brew.pouredMl, 0)
     assert.equal(getActionHint(empty, 'drink').enabled, false)
   }
   assert.equal(play(bench, 'stand').seat, null)
+})
+
+test('喝到一半松手，放到边桌再拿起时保留剩余咖啡', () => {
+  const cup = play(prepare(light(2)), 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup')
+  const raised = play(cup, 'drink', .4)
+  assert.equal(raised.brew.pouredMl, 250)
+  const sip = play(raised, 2.5)
+  assert.equal(sip.brew.pouredMl, 150)
+  assert.equal(getCabinFeedback(sip).holdProgress, .4)
+  const stopped = play(sip, 'cancel', 10, 'set-cup-down', 'take-kettle-from-rest')
+  assert.equal(getActionHint(stopped, 'pour').enabled, false)
+  const back = play(stopped, 'set-kettle-down', 'take-cup-from-table')
+  assert.equal(back.brew.pouredMl, 150)
+  const finished = replay(back, 'drink', 4.2)
+  assert.deepEqual(finished.events, [{ type: 'action', action: 'drink' }])
+  assert.equal(finished.state.brew.pouredMl, 0)
+  assert.equal(finished.state.brew.cup, 'hand')
+})
+
+test('喝咖啡时暂停会放下杯沿并保存余量', () => {
+  const cup = play(prepare(light(2)), 'bloom', 12, 'pour', 10.5, 'set-kettle-down', 'take-cup')
+  const sip = play(cup, 'drink', 2.2)
+  const paused = dispatchAction(sip, { type: 'set-paused', paused: true }).state
+  const resumed = dispatchAction(paused, { type: 'set-paused', paused: false }).state
+  assert.equal(getCabinFeedback(resumed).holdProgress, null)
+  assert.equal(play(resumed, 2).brew.pouredMl, sip.brew.pouredMl)
 })

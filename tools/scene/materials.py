@@ -218,6 +218,8 @@ def materials(cache):
     material("Roast",rough=.53,texture="roasted.jpg",normal="roast-pores")
     material("Paper",rough=.97,normal="paper-fibers",alpha=.98)
     material("JarGlass","deeee9",.078,alpha=.084)
+    material("Wax","f1d296",.52)
+    material("Wick","281812",.93)
     material("Bulb","ffedcf",.052,alpha=.055)
     material("Filament","ffb749",glow=18)
     material("Fireback",rough=.91,metal=.19,texture="sooty-iron.jpg",normal="sooty-iron-grain")

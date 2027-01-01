@@ -73,7 +73,9 @@ export function createSlosh(cup: Object3D, liquid: Object3D) {
     }
 
     up.set(-slope.x, 1, -slope.y).applyQuaternion(inverse.copy(cup.quaternion).invert())
-    const limit = MathUtils.clamp((.117 - liquid.position.y) / RADIUS, 0, .42)
+    // 举杯时既要避开杯沿，也要让低处的液面留在杯底以上。
+    const clearance = Math.min(.117 - liquid.position.y, liquid.position.y - .013)
+    const limit = MathUtils.clamp(clearance / RADIUS, 0, .61)
     const scale = Math.min(1 / Math.max(.2, up.y), limit / Math.max(.0001, Math.hypot(up.x, up.z)))
     const ripple = .0005 * step * Math.sin(phase * 4) + .00035 * (rate.x + rate.y)
     if (Math.abs(up.x) + Math.abs(up.z) + Math.abs(ripple) * 500 < .0003 && travel < .001) {

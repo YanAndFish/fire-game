@@ -35,6 +35,7 @@ import { createCurtain } from '../effects/curtain.ts'
 import { createSnow, createWindowMist } from '../effects/weather.ts'
 import { createCounterShadows } from './counter-shadows.ts'
 import { createCombustion } from './combustion.ts'
+import { createCandle } from './candle.ts'
 import { fireFrame } from './fire-frame.ts'
 import plan from './cabin.json'
 
@@ -116,7 +117,7 @@ function addLighting(scene: Scene, renderer: WebGLRenderer) {
     shadow.radius = 5.2
     shadow.intensity = light === fire ? 0.72 : 0.94
   }
-  return { desk, beam, fire, coals: point('coals', 0, 2.8) }
+  return { desk, beam, entry, wall, fire, coals: point('coals', 0, 2.8) }
 }
 
 /** 在海平面下方拍一次冰壁。水面按玩家的视线重投影，转头和走动都只绘制主场景。 */
@@ -271,7 +272,8 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
     if (!(node instanceof Mesh)) return
     const surface = node.material as MeshStandardMaterial
     const parent = node.parent!.name
-    node.castShadow = fixed.has(parent) && !surface.transparent && surface.name !== 'Ember'
+    const plate = parent.endsWith('Lantern') && surface.name === 'Pine'
+    node.castShadow = (plate || fixed.has(parent)) && !surface.transparent && surface.name !== 'Ember'
     const exterior = ['Ice', 'Fir', 'Sky', 'Sea'].includes(surface.name)
     node.receiveShadow = !exterior && !surface.transparent
     if (!exterior && surface.name !== 'WindowGlass') node.layers.enable(1)
@@ -382,7 +384,7 @@ function setSurfaces(model: Group, time: Uniform<number>, renderer: WebGLRendere
   sea.material = makeSea(renderer, model, waves, time)
 }
 
-/** 在三盏灯的灯丝周围绘制一层柔光，灯罩和护栏通过深度测试遮住它。 */
+/** 在手冲台灯的灯丝周围绘制柔光，灯罩会遮住上方的光晕。 */
 function addBulbGlow(model: Group) {
   const plane = new PlaneGeometry(.167, .167)
   const glow = new ShaderMaterial({
@@ -405,15 +407,13 @@ function addBulbGlow(model: Group) {
       }
     `,
   })
-  for (const name of ['EntryLantern', 'WallLantern', 'DeskLamp']) {
-    const coil = model.getObjectByName(name + '_Filament') as Mesh
-    const light = new Mesh(plane, glow)
-    coil.geometry.computeBoundingBox()
-    coil.geometry.boundingBox!.getCenter(light.position)
-    light.renderOrder = 2
-    light.layers.enable(1)
-    coil.add(light)
-  }
+  const coil = model.getObjectByName('DeskLamp_Filament') as Mesh
+  const light = new Mesh(plane, glow)
+  coil.geometry.computeBoundingBox()
+  coil.geometry.boundingBox!.getCenter(light.position)
+  light.renderOrder = 2
+  light.layers.enable(1)
+  coil.add(light)
 }
 
 /** 在固定灯点亮后拍下室内。玻璃和金属按各自的粗糙度反射窗框和暖灯。 */
@@ -457,7 +457,7 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   scene.add(model, indirect)
   const sash = model.getObjectByName('WindowSash')!
   const curtain = createCurtain(model.getObjectByName('Curtain_Flax') as Mesh)
-  const { desk, beam, fire, coals } = addLighting(scene, renderer)
+  const { desk, beam, entry, wall, fire, coals } = addLighting(scene, renderer)
   // 拍摄室内反射时，炉膛里只有冷炭。柴和火绒的显隐由游戏状态控制。
   const fuels = ['FireLog1', 'FireLog2', 'FireLog3', 'FireTinder'].map(name => model.getObjectByName(name)!)
   for (const fuel of fuels) fuel.visible = false
@@ -465,6 +465,8 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
   setSurfaces(model, sceneTime, renderer)
   const firebox = createCombustion(model, texture, sceneTime)
   addBulbGlow(model)
+  const entryCandle = createCandle(model, entry, 0)
+  const wallCandle = createCandle(model, wall, 7.8)
   reflectRoom(scene, model, renderer)
   scene.children.forEach(node => {
     if ('isLight' in node) node.layers.enable(1)
@@ -548,6 +550,8 @@ export async function createCabin(canvas: HTMLCanvasElement): Promise<CabinView>
       const reduce = reducedMotion.matches
       if (!reduce) elapsed += delta
       sceneTime.value = elapsed
+      entryCandle(elapsed, reduce ? 0 : draft)
+      wallCandle(elapsed, reduce ? 0 : draft)
       visibleFire = reduce ? fireStrength : MathUtils.damp(visibleFire, fireStrength, 10, delta)
       if (visibleFire < 0.001) visibleFire = 0
       const strength = fireFrame(visibleFire, elapsed)

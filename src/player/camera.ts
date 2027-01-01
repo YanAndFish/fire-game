@@ -34,7 +34,7 @@ export function createPlayerCamera(camera: PerspectiveCamera, colliders: readonl
     /** 根据朝向在地面上行走，返回实际移动的米数。 */
     move(sideways: number, forward: number, delta: number) {
       if (!sideways && !forward) return 0
-      offset.set(sideways, 0, -forward).normalize()
+      offset.set(sideways, 0, -forward).clampLength(0, 1)
       offset.multiplyScalar(WALK_METERS_PER_SECOND * delta).applyAxisAngle(up, camera.rotation.y)
       return walk(camera.position, offset, colliders)
     },
