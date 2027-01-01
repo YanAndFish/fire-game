@@ -1,3 +1,5 @@
+import { createJoystick } from './joystick.ts'
+
 /** 手指或触控笔在浏览器视口中的坐标。 */
 export interface PointerPoint {
   /** 距视口左边缘的像素数。 */
@@ -6,8 +8,7 @@ export interface PointerPoint {
   readonly y: number
 }
 
-/** 触屏方向按钮与键盘行走使用相同的方向。 */
-export type MoveKey = 'KeyW' | 'KeyA' | 'KeyS' | 'KeyD'
+type MoveKey = 'KeyW' | 'KeyA' | 'KeyS' | 'KeyD'
 
 /** 游戏对键鼠、触屏和页面状态改变的响应。 */
 interface ControlHandlers {
@@ -34,7 +35,9 @@ interface ControlHandlers {
   /** 掀开或盖上手中水壶的盖子。 */
   readonly inspectKettle: () => void
   /** 尝试喝咖啡或起身。返回 false 时保留按键的默认行为。 */
-  readonly quickAction: (action: 'drink' | 'stand') => boolean
+  readonly quickAction: (action: 'drink' | 'stand', input: 'keyF' | 'button') => boolean
+  /** 松开 F 只结束这次键盘饮用。 */
+  readonly stopDrinking: () => void
   /** 提示玩家鼠标只能在窗口内移动。 */
   readonly pointerLockFailed: () => void
 }
@@ -58,11 +61,11 @@ const MOVEMENT = new Set([
 ])
 
 /** 用鼠标位移控制朝向。触屏用拖动转头，用轻触选中物品。 */
-export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlHandlers) {
+export function createPlayerControls(canvas: HTMLCanvasElement, stick: HTMLElement, handle: ControlHandlers) {
   const abort = new AbortController()
   const { signal } = abort
   const keys = new Set<string>()
-  const touch = new Map<number, MoveKey>()
+  const joystick = createJoystick(stick, handle.gesture, signal)
   let pointer: PointerGesture | null = null
   let locked = document.pointerLockElement === canvas
   let mouseDown = false
@@ -72,7 +75,7 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
   /** 暂停时清空按住的键和触屏手势。 */
   function clear() {
     keys.clear()
-    touch.clear()
+    joystick.reset()
     pointer = null
     mouseDown = false
     handle.release('keyboard')
@@ -81,7 +84,7 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
 
   window.addEventListener('keydown', (event) => {
     const element = event.target
-    if (element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'))) return
+    if (event.code !== 'Escape' && element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'))) return
     const { code } = event
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (handle.isPaused() && !event.repeat && (code === 'Enter' || code === 'Space' || MOVEMENT.has(code))) {
@@ -120,10 +123,10 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
         if (!handle.isPaused()) handle.inspectKettle()
         break
       case 'KeyF':
-        if (handle.quickAction('drink')) event.preventDefault()
+        if (handle.quickAction('drink', 'keyF')) event.preventDefault()
         break
       case 'Space':
-        if (!(element instanceof HTMLButtonElement) && handle.quickAction('stand')) event.preventDefault()
+        if (!(element instanceof HTMLButtonElement) && handle.quickAction('stand', 'button')) event.preventDefault()
         break
     }
   }, { signal })
@@ -131,6 +134,7 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
   window.addEventListener('keyup', ({ code }) => {
     keys.delete(code)
     if (code === 'KeyE') handle.release('keyboard')
+    if (code === 'KeyF') handle.stopDrinking()
   }, { signal })
 
   /** 锁定失败时提示一次，以免后续点击遮住物品的操作反馈。 */
@@ -247,20 +251,14 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
 
   /** 同时计算前后或左右的按键输入。 */
   function axis(positive: MoveKey, negative: MoveKey) {
-    let increase = keys.has(positive)
-    let decrease = keys.has(negative)
-    for (const direction of touch.values()) {
-      increase ||= direction === positive
-      decrease ||= direction === negative
-    }
-    return Number(increase) - Number(decrease)
+    return Number(keys.has(positive)) - Number(keys.has(negative))
   }
 
   return {
     /** 左右行走方向，从 -1 到 1。 */
-    get sideways() { return axis('KeyD', 'KeyA') },
+    get sideways() { return axis('KeyD', 'KeyA') || joystick.motion.sideways },
     /** 前后行走方向，从 -1 到 1。正数朝相机正前方。 */
-    get forward() { return axis('KeyW', 'KeyS') },
+    get forward() { return axis('KeyW', 'KeyS') || joystick.motion.forward },
     /** 键盘左右观察方向，从 -1 到 1。 */
     get lookX() { return Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')) },
     /** 键盘上下观察方向，从 -1 到 1。正数朝下。 */
@@ -276,16 +274,7 @@ export function createPlayerControls(canvas: HTMLCanvasElement, handle: ControlH
       locked = false
       if (document.pointerLockElement === canvas) document.exitPointerLock()
     },
-    /** 给触屏的方向按钮绑定持续行走。 */
-    bindDirection(button: HTMLButtonElement, code: MoveKey) {
-      button.addEventListener('pointerdown', (event) => {
-        if (handle.isPaused()) return
-        handle.gesture()
-        button.setPointerCapture(event.pointerId)
-        touch.set(event.pointerId, code)
-      }, { signal })
-      button.addEventListener('lostpointercapture', ({ pointerId }) => touch.delete(pointerId), { signal })
-    },
+    resetStick: joystick.reset,
     /** 移除监听与按住状态。 */
     dispose() {
       clear()

@@ -1,6 +1,9 @@
 /** 一个模拟步的时长，单位为秒。 */
 export const STEP_SECONDS = 0.05
 export const CHOP_TICKS = 30
+/** 举杯到嘴边需要的步数。到嘴边后每秒喝 40 毫升。 */
+export const LIFT_TICKS = 8
+export const DRINK_ML_PER_TICK = 40 * STEP_SECONDS
 export const GRIND_TICKS = 120
 export const LOG_BURN_TICKS = 5400
 export const STRONG_DRAFT_TICKS = 900
@@ -11,7 +14,7 @@ export const BLOOM_TICKS = 240
 export const MIN_POUR_C = 85
 
 /** 需要持续按住才会推进的动作。 */
-export type HoldAction = 'chop' | 'grind' | 'pour'
+export type HoldAction = 'chop' | 'grind' | 'pour' | 'drink'
 
 /** 供场景锚点使用的动作名称。 */
 export type CabinAction = HoldAction | 'take-wood' | 'return-wood' | 'add-wood'
@@ -19,7 +22,7 @@ export type CabinAction = HoldAction | 'take-wood' | 'return-wood' | 'add-wood'
   | 'fill-kettle' | 'empty-kettle' | 'set-kettle-on-stove' | 'take-kettle-from-stove'
   | 'set-kettle-down' | 'take-kettle-from-rest' | 'take-beans' | 'add-filter'
   | 'add-grounds' | 'bloom' | 'take-cup' | 'set-cup-down' | 'take-cup-from-table' | 'return-cup'
-  | 'sit' | 'sit-bench' | 'stand' | 'drink'
+  | 'sit' | 'sit-bench' | 'stand'
 
 /** 炉膛中的引火状态和剩余燃料。 */
 export interface StoveState {
@@ -59,7 +62,7 @@ export interface BrewState {
   readonly hasFilter: boolean
   /** 这份咖啡豆累计研磨的步数。 */
   readonly grindTicks: number
-  /** 滤杯已接收的水量，包含闷蒸用水，单位为毫升。 */
+  /** 冲泡时记录累计注水量。端起后表示杯中剩余咖啡，单位为毫升。 */
   readonly pouredMl: number
   /** 闷蒸还需等待的步数，未开始或已完成时为 0。 */
   readonly bloomTicksLeft: number
@@ -237,6 +240,9 @@ export function getCabinFeedback(state: SimulationState): CabinFeedback {
       break
     case 'grind':
       holdProgress = brew.grindTicks / GRIND_TICKS
+      break
+    case 'drink':
+      holdProgress = 1 - brew.pouredMl / BREW_ML
       break
     case 'pour':
       holdProgress = (brew.pouredMl - BLOOM_ML) / (BREW_ML - BLOOM_ML)

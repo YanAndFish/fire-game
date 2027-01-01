@@ -3,6 +3,8 @@ import {
   BLOOM_TICKS,
   BREW_ML,
   CHOP_TICKS,
+  DRINK_ML_PER_TICK,
+  LIFT_TICKS,
   GRIND_TICKS,
   MIN_POUR_C,
   STRONG_DRAFT_TICKS,
@@ -222,6 +224,7 @@ const ACTIONS: ActionRules = {
     hand: 'kettle',
     blocked: (state) => {
       const { brew } = state
+      if (brew.cup === 'side-table') return '杯子在边桌上'
       if (brew.pouredMl === 0) return '先为咖啡闷蒸'
       if (brew.bloomTicksLeft > 0) return '等咖啡闷蒸完再注水'
       if (brew.pouredMl === BREW_ML) return '咖啡已经冲好了'
@@ -270,11 +273,10 @@ const ACTIONS: ActionRules = {
     apply: (state) => ({ ...state, seat: null }),
   },
   drink: {
-    label: '喝完咖啡',
+    label: '按住喝咖啡',
     posture: 'either',
     hand: 'cup',
     blocked: ({ brew }) => brew.pouredMl === 0 ? '杯子已经空了' : undefined,
-    apply: (state) => ({ ...state, brew: { ...emptyBrew(), cup: 'hand' } }),
   },
 }
 
@@ -337,6 +339,15 @@ export function tickHold(state: SimulationState): SimulationResult {
 
   let next: SimulationState = { ...state, holding: { action, ticks: ticks + 1 } }
   switch (action) {
+    case 'drink': {
+      if (ticks < LIFT_TICKS) return { state: next, events: [] }
+      const pouredMl = state.brew.pouredMl - DRINK_ML_PER_TICK
+      if (pouredMl > 0) {
+        return { state: { ...next, brew: { ...state.brew, pouredMl } }, events: [] }
+      }
+      next = { ...next, brew: { ...emptyBrew(), cup: 'hand' } }
+      break
+    }
     case 'chop':
       if (ticks + 1 < CHOP_TICKS) return { state: next, events: [] }
       next = { ...next, wood: 'split' }

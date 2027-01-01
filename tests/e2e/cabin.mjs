@@ -108,11 +108,20 @@ function createPlayer(page) {
     await page.keyboard.down('KeyS')
     try {
       await tick(.15)
-      await hold('KeyF', .20)
+      await page.keyboard.down('KeyF')
+      await tick(.20)
       z += 1.72 * .35
     } finally {
       await page.keyboard.up('KeyS')
     }
+    await look(.33, 0)
+    await tick(.6)
+    const bar = page.locator('#action-progress')
+    assert.ok(await bar.isVisible() && await bar.evaluate(el => el.value > 0 && el.value < 1))
+    await page.keyboard.up('KeyF')
+    await tick(.15)
+    assert.ok(!await bar.isVisible() && await page.locator('#drink').isVisible())
+    await hold('KeyF', 6.7)
   }
 
   async function aim([targetX, targetY, targetZ]) {
@@ -332,7 +341,13 @@ async function brewAndSit(page, player, screenshot) {
       await tick(180)
       await finishFrames(page)
       assert.ok(await page.locator('#drink').isVisible(), '坐满三分钟后还能喝咖啡')
-      await hold('KeyF', 1.2)
+      await page.keyboard.down('KeyF')
+      await tick(2.1)
+      assert.match(await page.locator('#action-text').innerText(), /正在喝咖啡/)
+      await screenshot('sip')
+      await tick(4.7)
+      await page.keyboard.up('KeyF')
+      await tick(.65)
       assert.ok(!await page.locator('#drink').isVisible(), '喝完后收起喝咖啡按钮')
       await tick(1)
       await screenshot('empty-cup')
@@ -406,6 +421,10 @@ async function checkAudio(page, tick) {
   assert.ok(await page.locator('#paused').isVisible(), '按 Esc 会显示暂停画面')
   await page.waitForFunction(() => window.readTestAudio().state === 'suspended', undefined, { polling: 50 })
   const music = page.locator('#music')
+  await page.locator('#effects-range').press('Home')
+  await page.locator('#ambient-range').press('End')
+  await page.locator('#music-range').press('ArrowLeft')
+  assert.equal(await page.locator('#music-value').innerText(), '59%')
   await music.click()
   assert.equal(await music.getAttribute('aria-pressed'), 'false')
   const temperature = await page.locator('#degrees').innerText()
@@ -421,6 +440,11 @@ async function checkAudio(page, tick) {
   await page.keyboard.press('Escape')
   await tick(.2)
   await page.waitForFunction(() => window.readTestAudio().musicGain > .15, undefined, { polling: 50 })
+  const volumes = await page.evaluate(() => window.readTestAudio().volumes)
+  for (const name of expectedSounds) {
+    const expected = name === 'night.mp3' ? 59 / 60 : ['wind.mp3', 'hearth.mp3'].includes(name) ? 1.25 : 0
+    assert.ok(Math.abs(volumes[name] - expected) < .0001, name)
+  }
   assert.equal(await page.evaluate(() => window.readTestAudio().starts.filter(name => name === 'night.mp3').length), 1)
   await page.waitForFunction(() => window.readTestAudio().state === 'running', undefined, { polling: 50 })
 }
@@ -461,7 +485,7 @@ async function checkNarrow(browser, url, output) {
       if (path) await page.screenshot({ path, quality: 95 })
       if (hasTouch) {
         assert.ok(!await page.locator('#message').isVisible(), '触屏进入时跳过锁定请求')
-        assert.ok(await page.locator('[data-direction="KeyW"]').isVisible())
+        assert.ok(await page.locator('#joystick').isVisible())
         await page.locator('#pause').tap()
         await page.locator('#help').tap()
         assert.ok(await page.locator('#tips .touch').isVisible())
@@ -498,7 +522,26 @@ async function checkNarrow(browser, url, output) {
       else await page.keyboard.press('Space')
       await player.tick(.2)
       assert.ok(!await page.locator('#stand').isVisible())
-      if (hasTouch) assert.ok(await page.locator('[data-direction="KeyW"]').isVisible())
+      if (hasTouch) {
+        const stick = page.locator('#joystick')
+        assert.ok(await stick.isVisible())
+        const bounds = await stick.boundingBox()
+        const x = bounds.x + bounds.width / 2
+        const y = bounds.y + bounds.height / 2
+        const cdp = await page.context().newCDPSession(page)
+        const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const thumb = { id: 1, x, y: y - 83 }
+        await touch('touchStart', { id: 1, x, y })
+        await touch('touchMove', thumb)
+        await player.tick(.45)
+        assert.ok(await stick.evaluate(el => el.classList.contains('active')), '拖出外圈时摇杆仍能移动')
+        await touch('touchStart', thumb, { id: 2, x: 300, y: 350 })
+        await touch('touchMove', thumb, { id: 2, x: 261, y: 345 })
+        await player.tick(.3)
+        await touch('touchCancel')
+        assert.ok(await stick.evaluate(el => !el.classList.contains('active')), '系统取消手势后摇杆回中')
+        await cdp.detach()
+      }
     } finally {
       await page.close()
     }

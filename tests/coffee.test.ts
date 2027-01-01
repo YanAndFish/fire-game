@@ -170,7 +170,7 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
   assert.equal(session.state.ticks, ticksBeforePause)
   wait(180)
   interact('SideTable')
-  press(quickActions.drink)
+  press(quickActions.drink, 6.7)
   assert.equal(session.state.brew.cup, 'hand')
   assert.equal(session.state.brew.pouredMl, 0)
   interact('SideTable')
@@ -186,7 +186,7 @@ test('两杯咖啡可以分别先磨豆和先烧水完成', () => {
   prepare()
   wait(60)
   brew(false)
-  press(quickActions.drink)
+  press(quickActions.drink, 6.7)
   assert.equal(session.state.brew.pouredMl, 0)
 })
 

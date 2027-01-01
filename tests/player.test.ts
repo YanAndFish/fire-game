@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Group, PerspectiveCamera, Ray, Vector3 } from 'three'
 import { createAimPicker, type AimTarget } from '../src/player/aim.ts'
+import { stickMotion } from '../src/player/joystick.ts'
 import { createPlayerCamera } from '../src/player/camera.ts'
 import { getCabinFeedback, STEP_SECONDS, type SimulationEvent } from '../src/simulation/index.ts'
 import { hearthActions, type ActionTarget } from '../src/world/actions.ts'
@@ -226,4 +227,17 @@ test('开关窗可瞄准窗格的四角，射线错开窗框时选不中', () =>
     const side = new Vector3(-.65, 1.53, -2.55)
     assert.equal(pick(lookAt(side, new Vector3(-1.55, .84, -2.92)), windows), null)
   }
+})
+
+test('轻推摇杆时按幅度慢走，斜向推到外圈时限制在步行速度', () => {
+  const player = createPlayerCamera(new PerspectiveCamera(), [])
+  const center = stickMotion(2, 3, 40)
+  assert.equal(player.move(center.sideways, center.forward, .25), 0)
+  const halfway = stickMotion(0, -22.4, 40)
+  const half = player.move(halfway.sideways, halfway.forward, .25)
+  const diagonal = stickMotion(-180, 270, 40)
+  assert.ok(diagonal.sideways < 0 && diagonal.forward < 0)
+  const full = player.move(diagonal.sideways, diagonal.forward, .25)
+  assert.ok(Math.abs(half / full - .5) < .0001)
+  assert.ok(Math.abs(full - .43) < .0001)
 })

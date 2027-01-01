@@ -159,6 +159,14 @@ test('喝完后空杯回到手中', () => {
   const state = { ...initial, seat: 'chair' as const, brew: { ...initial.brew, cup: 'hand' as const } }
   effects.update({ ...state, brew: { ...state.brew, pouredMl: 250 } }, 0)
   const hand = cup.position.clone()
+  for (let ticks = 1; ticks <= 133; ticks++) {
+    const pouredMl = 250 - 2 * Math.max(0, ticks - 8)
+    effects.update({ ...state, holding: { action: 'drink', ticks }, brew: { ...state.brew, pouredMl } }, .05)
+    if (ticks === 24) {
+      assert.ok(cup.position.distanceTo(camera.position) < hand.distanceTo(camera.position))
+      assert.ok(cup.rotation.x > .12)
+    }
+  }
   effects.onEvent({ type: 'action', action: 'drink' })
   for (let i = 0; i < 32; i++) {
     effects.update(state, .05)

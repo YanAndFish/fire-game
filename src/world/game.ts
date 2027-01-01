@@ -64,7 +64,6 @@ export function startCabinGame(
   const pick = createAimPicker(colliders)
   let pendingTap: ActionSelection | null = null
   let screen: CabinScreen = 'entry'
-  let musicEnabled = true
   let inspecting = false
   let helpFromGame = false
   let last = performance.now()
@@ -117,6 +116,7 @@ export function startCabinGame(
     audio.setPaused(paused)
     if (paused) {
       inspecting = false
+      drinkingFinger = null
       controls.clear()
       controls.releasePointer()
     }
@@ -151,10 +151,10 @@ export function startCabinGame(
   }
 
   /** 快捷键和屏幕按钮使用相同的动作规则。 */
-  function quickAction(action: keyof typeof quickActions) {
-    if (inspecting || !getActionHint(session.state, action).enabled) return false
+  function quickAction(action: keyof typeof quickActions, input: 'keyF' | 'button') {
+    if (session.state.holding || inspecting || !getActionHint(session.state, action).enabled) return false
     audio.unlock()
-    session.press(quickActions[action], 'button')
+    session.press(quickActions[action], input)
     return true
   }
 
@@ -169,7 +169,7 @@ export function startCabinGame(
     if (!session.state.paused && canInspect()) inspecting = !inspecting
   }
 
-  const controls = createPlayerControls(canvas, {
+  const controls = createPlayerControls(canvas, hud.joystick, {
     isPaused: () => session.state.paused,
     look: player.look,
     press(input, point, deferTap) {
@@ -204,20 +204,17 @@ export function startCabinGame(
     toggleHelp,
     toggleMute: () => hud.setMute(audio.toggleMute()),
     quickAction,
+    stopDrinking: () => session.release('keyF'),
     inspectKettle,
     pointerLockFailed: () => hud.notify('鼠标受窗口边缘限制，也可用方向键环顾'),
   })
-  for (const { button, key } of hud.directions) controls.bindDirection(button, key)
   hud.entry.addEventListener('click', play)
   hud.help.addEventListener('click', toggleHelp)
   hud.sound.addEventListener('click', () => {
     audio.unlock()
     hud.setMute(audio.toggleMute())
   })
-  hud.music.addEventListener('click', () => {
-    musicEnabled = !musicEnabled
-    hud.setMusic(musicEnabled)
-  })
+  hud.bindMixer(audio.setLevel)
   hud.pause.addEventListener('click', pause)
   hud.resume.addEventListener('click', play)
   hud.lowQuality.addEventListener('click', () => {
@@ -226,8 +223,20 @@ export function startCabinGame(
     hud.setQuality(enabled)
   })
   hud.inspect.addEventListener('click', inspectKettle)
-  hud.drink.addEventListener('click', () => quickAction('drink'))
-  hud.stand.addEventListener('click', () => quickAction('stand'))
+  let drinkingFinger: number | null = null
+  hud.drink.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drinkingFinger !== null || !quickAction('drink', 'button')) return
+    drinkingFinger = event.pointerId
+    hud.drink.setPointerCapture(event.pointerId)
+  })
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    hud.drink.addEventListener(type, event => {
+      if (event.pointerId !== drinkingFinger) return
+      drinkingFinger = null
+      session.release('button')
+    })
+  }
+  hud.stand.addEventListener('click', () => quickAction('stand', 'button'))
 
   hearth.update()
   extension?.update?.(session.state, 0)
@@ -261,6 +270,10 @@ export function startCabinGame(
           : `炉里有 ${state.stove.logs} 块柴`
         hint = { enabled: false, mode: 'press', message }
       }
+      if (state.holding?.action === 'drink') {
+        hint = { enabled: false, mode: 'hold', message: `正在喝咖啡 · 剩余 ${Math.ceil(state.brew.pouredMl)} ml` }
+      }
+      if (state.seat) controls.resetStick()
       hud.update(state.roomC, feedback, hint, !!centerSelection, performance.now())
       hud.setSeated(!!state.seat, state.brew.cup === 'hand' && state.brew.pouredMl > 0)
 
@@ -279,7 +292,7 @@ export function startCabinGame(
       const cold = feedback.comfort === 'cold' ? 0.022 : 0
       audio.setLoop('wind', .06 + cold + .26 * feedback.draftStrength / (1 + windowDistance * .18))
       audio.setLoop('hearth', hearthGain(fireStrength, fireDistance))
-      audio.setLoop('night', musicEnabled ? .31 : 0)
+      audio.setLoop('night', .31)
     }
     view.render()
   })

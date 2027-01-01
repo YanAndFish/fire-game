@@ -9,7 +9,7 @@ import {
 import type { ActionSelection } from './actions.ts'
 
 /** 每次按下来自键盘、指针或屏幕按钮。 */
-export type ActionInput = 'keyboard' | 'pointer' | 'button'
+export type ActionInput = 'keyboard' | 'pointer' | 'button' | 'keyF'
 
 /** 在同一个输入和同一个目标上保持的一次操作。 */
 interface ActiveAction extends ActionSelection {
@@ -48,10 +48,10 @@ export function createCabinSession(onEvent: (event: SimulationEvent) => void) {
         apply(dispatchAction(state, { type: 'cancel' }))
       }
     },
-    /** 接受新帧时间。瞄准点离开操作目标时立刻取消按住。 */
+    /** 接受新帧时间。手中的杯子跟随玩家，喝咖啡时可以自由转头。 */
     advance(delta: number, selection: ActionSelection | null) {
       if (state.paused) return
-      if (active && (active.target !== selection?.target || active.action !== selection.action)) {
+      if (active && active.action !== 'drink' && (active.target !== selection?.target || active.action !== selection.action)) {
         apply(dispatchAction(state, { type: 'cancel' }))
       }
       elapsed += Math.min(delta, 0.1)

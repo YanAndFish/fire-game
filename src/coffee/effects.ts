@@ -2,7 +2,7 @@ import { MathUtils, Object3D, PerspectiveCamera, Quaternion, Scene, Vector3 } fr
 import {
   getCabinFeedback, type SimulationEvent, type SimulationState,
 } from '../simulation/index.ts'
-import { BREW_ML } from '../simulation/state.ts'
+import { BREW_ML, LIFT_TICKS } from '../simulation/state.ts'
 import { createHandClearance, lowerCupOverArmrest } from './hand-clearance.ts'
 import { createKettleWater } from './kettle-water.ts'
 import { createCoffeeSound, type CoffeeAudio } from './sound.ts'
@@ -22,16 +22,16 @@ interface CoffeeView {
 }
 
 const UP = new Vector3(0, 1, 0)
+const RIGHT = new Vector3(1, 0, 0)
 const PORT = new Vector3(0, 0, 1)
 const CUP_HAND = new Vector3(0.22, -0.31, -0.51)
 const KETTLE_HAND = new Vector3(0.30, -0.38, -0.61)
 const INSPECT_POSE = new Vector3(0, -.092, -.61)
 const LID_OPEN = new Vector3(.157, .054, 0)
-const SIP_POSE = new Vector3(0.065, -0.16, -0.235)
+const SIP_POSE = new Vector3(.023, -.17, -.239)
 const FILL_SECONDS = 1.97
 const FILL_REST = .48
 const BLOOM_SECONDS = 1.16
-const SIP_SECONDS = 1.04
 
 /** 让咖啡器具跟随游戏状态。短按动作由已生效的模拟事件驱动。 */
 export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView) {
@@ -118,7 +118,6 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
   let startMl = 0
   let fillDuration = 0
   let bloom = 0
-  let sip = 0
   let addPaper = 0
   let beans = 0
   let kettleSteam = 0
@@ -154,9 +153,6 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
         case 'pour':
           cupHeatSeconds = 150
           break
-        case 'drink':
-          sip = SIP_SECONDS
-          break
         case 'add-filter':
           addPaper = 0.50
           break
@@ -182,7 +178,6 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
       drain = Math.max(0, drain - dt)
       fill = Math.max(0, fill - dt)
       bloom = Math.max(0, bloom - dt)
-      sip = Math.max(0, sip - dt)
       addPaper = Math.max(0, addPaper - dt)
       beans = Math.max(0, beans - dt)
       const { brew, holding } = state
@@ -219,17 +214,16 @@ export function createCoffeeEffects({ model, camera, scene, audio }: CoffeeView)
 
       cup.visible = true
       const holdingCup = brew.cup === 'hand'
-      if (!holdingCup) sip = 0
-      const isSipping = sip > 0
-      liquid.visible = brew.pouredMl > 0 || (isSipping && sip > SIP_SECONDS * 0.40)
-      const level = isSipping ? MathUtils.smoothstep(sip / SIP_SECONDS, .35, .95) : brew.pouredMl / BREW_ML
+      liquid.visible = brew.pouredMl > 0
+      const level = brew.pouredMl / BREW_ML
       liquid.position.y = 0.030 + 0.073 * level
       if (holdingCup) {
-        const rise = MathUtils.smoothstep(1 - sip / SIP_SECONDS, 0, .41) * MathUtils.smoothstep(sip / SIP_SECONDS, 0, .36)
+        const rise = holding?.action === 'drink' ? MathUtils.smoothstep(holding.ticks, 0, LIFT_TICKS) : 0
         target.copy(CUP_HAND).lerp(SIP_POSE, rise)
         model.worldToLocal(camera.localToWorld(target))
         desiredRotation.setFromAxisAngle(UP, yaw)
-        tilt.setFromAxisAngle(PORT, -0.35 * rise)
+        // 杯沿朝玩家倾斜。液面越低，杯底抬得越高。
+        tilt.setFromAxisAngle(RIGHT, (.17 + .45 * (1 - level)) * rise)
         desiredRotation.multiply(tilt)
       } else {
         target.copy(brew.cup === 'side-table' ? sideTable : cupRest)

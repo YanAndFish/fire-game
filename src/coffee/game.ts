@@ -8,7 +8,7 @@ import { createCoffeeEffects } from './effects.ts'
 
 /** 在玩家打开帮助时提示一项当前可做的操作。 */
 export function coffeeSuggestion({ brew, kettle, stove, wood, roomC, window, seat }: SimulationState): string | null {
-  if (brew.cup === 'hand' && brew.pouredMl > 0) return '拿着咖啡就能喝。也可以坐在门边长椅或窗边扶手椅上喝。'
+  if (brew.cup === 'hand' && brew.pouredMl > 0) return '按住喝咖啡，松开就停。可以边走边喝，也可以坐下来慢慢喝。'
   if (seat === 'bench') return '起身后可以走回手冲台。'
   if (seat === 'chair') return '看向左边的窗格可以开关窗户。看向边桌可以取放杯子。'
   if (wood === 'carried' || (roomC >= 27 && !window.open)) return null

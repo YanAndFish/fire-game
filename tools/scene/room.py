@@ -230,7 +230,7 @@ def wood_block(part, top, radius, base):
 
 
 def lanterns():
-    """两盏带护栏的壁灯照亮入口与劈柴区。"""
+    """两座壁挂烛台照亮入口与劈柴区。"""
     wall_lantern("wall",-math.pi/2,3.415-PLAN["lights"]["wall"]["position"][0],WALNUT)
     wall_lantern("entry",math.pi,2.9575-PLAN["lights"]["entry"]["position"][2],WALNUT)
     thermometer(WALNUT)

@@ -376,3 +376,15 @@ test('手冲台固定阴影避开可拿走的咖啡杯', () => {
   assert.ok(patch.some(([, height]) => height > y))
   assert.ok(patch.every(([u, h, v]) => h < y || Math.hypot(x - u, z - v) > .13))
 })
+
+test('入口和劈柴区的烛芯位于各自光源下方', () => {
+  for (const name of ['entry', 'wall'] as const) {
+    const lamp = name === 'entry' ? 'EntryLantern' : 'WallLantern'
+    const fixture = node(lamp)
+    plan.lights[name].position.forEach((v, i) => assert.ok(Math.abs(v - fixture.translation[i]) < .0001))
+    assert.ok(positions(lamp + '_Wax').length > 1000)
+    assert.ok(positions(lamp + '_Wick').every(([, y]) => y < 0 && y > -.05))
+    assert.equal(model.nodes.some((item: { name: string }) => item.name === lamp + '_Bulb'), false)
+  }
+  assert.ok(node('DeskLamp_Bulb'))
+})

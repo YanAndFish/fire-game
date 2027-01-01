@@ -1,4 +1,4 @@
-import type { MoveKey } from '../player/controls.ts'
+import { DEFAULT_LEVELS, storedLevel, type Channel } from '../effects/audio.ts'
 import type { ActionHint, CabinFeedback } from '../simulation/index.ts'
 
 export type CabinScreen = 'entry' | 'playing' | 'paused' | 'help'
@@ -12,8 +12,6 @@ export function createCabinHud() {
   const tips = get('tips')
   const mutedIcon = get('muted')
   const volume = get('sound-value')
-  const music = get<HTMLButtonElement>('music')
-  const musicValue = get('music-value')
   const quality = get('quality-value')
   const suggestion = get('suggestion')
   const pausedPanel = get('paused')
@@ -38,7 +36,7 @@ export function createCabinHud() {
   const drink = get<HTMLButtonElement>('drink')
   const stand = get<HTMLButtonElement>('stand')
   const touch = matchMedia('(pointer: coarse)')
-  const options = Array.from(pausedPanel.querySelectorAll('button'))
+  const options = Array.from(pausedPanel.querySelectorAll<HTMLElement>('button, input'))
   // 让高亮跟随焦点。鼠标停在选项上时，方向键也可以改变选择。
   for (const button of options) {
     button.addEventListener('pointermove', (event) => {
@@ -66,12 +64,7 @@ export function createCabinHud() {
   }
 
   return {
-    entry, sound, music, help, pause, resume, lowQuality, drink, stand, inspect,
-    /** 界面中的方向按钮与其对应的行走按键。 */
-    directions: Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-direction]')).map((button) => ({
-      button,
-      key: button.dataset.direction as MoveKey,
-    })),
+    entry, sound, joystick: get('joystick'), help, pause, resume, lowQuality, drink, stand, inspect,
     /** 只让当前界面接收操作。返回游戏前移走按钮焦点，让空格可以起身。 */
     setScreen(screen: CabinScreen) {
       root.hidden = false
@@ -99,10 +92,30 @@ export function createCabinHud() {
       mutedIcon.toggleAttribute('hidden', !muted)
       sound.setAttribute('aria-pressed', String(muted))
     },
-    /** 配乐单独开关，总静音时也可以调整这项设置。 */
-    setMusic(enabled: boolean) {
-      setText(musicValue, enabled ? '开' : '关')
-      music.setAttribute('aria-pressed', String(enabled))
+    /** 拖动滑块设置音量。点名称可在静音和上次非零音量之间切换。 */
+    bindMixer(setLevel: (name: Channel, value: number) => void) {
+      for (const name of Object.keys(DEFAULT_LEVELS) as Channel[]) {
+        const slider = get<HTMLInputElement>(name + '-range')
+        const button = get<HTMLButtonElement>(name)
+        const output = get(name + '-value')
+        let previous = DEFAULT_LEVELS[name]
+        function update(value: number, save = true) {
+          if (value) previous = value
+          slider.value = String(value)
+          slider.style.setProperty('--level', value + '%')
+          slider.setAttribute('aria-valuetext', value + '%')
+          button.setAttribute('aria-pressed', String(value > 0))
+          setText(output, value ? value + '%' : '关')
+          setLevel(name, value)
+          if (save) {
+            try { localStorage.setItem('cabin.volume.' + name, slider.value) }
+            catch { /* 存储被禁用时，音量只在本次游戏生效。 */ }
+          }
+        }
+        update(storedLevel(name), false)
+        slider.addEventListener('input', () => update(slider.valueAsNumber))
+        button.addEventListener('click', () => update(slider.valueAsNumber ? 0 : previous))
+      }
     },
     /** 标出当前绘制分辨率对应的画质。 */
     setQuality(low: boolean) {
@@ -126,7 +139,7 @@ export function createCabinHud() {
       const reading = ml > 0 ? `${ml} ml · ${Math.round(waterC)} °C` : '空壶'
       setText(inspectText, inspecting ? `${reading}　盖上壶盖` : '查看壶内')
     },
-    /** 入座后隐藏方向按钮。手里有咖啡时才显示饮用按钮。 */
+    /** 入座后隐藏摇杆。手里有咖啡时才显示饮用按钮。 */
     setSeated(seated: boolean, drinkable: boolean) {
       const hidden = !seated && !drinkable
       if (seatActions.hidden !== hidden) seatActions.hidden = hidden
